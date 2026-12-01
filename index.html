@@ -1,0 +1,3003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Trace registers, branches, and 8086 bus cycles. Work through the CMPE 180D Quiz 2 mock, then try new questions.">
+<meta name="theme-color" content="#0c0f17">
+<title>CMPE 180D · Quiz 2</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #eef0fa;
+  --muted: #aab4c9;
+  --page: #0c0f17;
+  --surface: #141925;
+  --raised: #1b2232;
+  --line: #30394d;
+  --lime: #d3f7a5;
+  --cyan: #9eeaf2;
+  --lavender: #dacaff;
+  --accent: var(--cyan);
+  --soft: #202c3b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 38% 1%, #1a2033 0, transparent 55rem), var(--page);
+  color: var(--ink);
+  font: 16px/1.55 system-ui, sans-serif;
+}
+a { color: var(--accent); text-underline-offset: .17em; }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+h1, h2, h3, p, pre, ol, ul { margin: 0; }
+h1, h2, h3 { line-height: 1.16; letter-spacing: -.035em; }
+h1 { max-width: 22ch; font-size: clamp(1.95rem, 5vw, 3rem); }
+h2 { font-size: clamp(1.2rem, 2.6vw, 1.55rem); }
+h3 { font-size: 1.05rem; }
+.skip {
+  position: fixed;
+  z-index: 3;
+  top: 8px;
+  left: 8px;
+  padding: 9px 14px;
+  background: var(--surface);
+  transform: translateY(-150%);
+}
+.skip:focus { transform: none; }
+.frame { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
+.top { border-bottom: 1px solid var(--line); background: #10141e; }
+.top .frame { display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; min-height: 61px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 760; text-decoration: none; white-space: nowrap; }
+.brand::before { content: ""; width: 14px; height: 14px; border: 3px solid var(--lime); border-radius: 4px; box-shadow: inset 0 0 0 2px #10141e; }
+.top nav { display: flex; align-items: center; gap: 2px; }
+.top nav a { display: inline-flex; align-items: center; min-height: 42px; padding: 7px 11px; border-radius: 7px; color: var(--muted); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.top nav a[aria-current="page"], .top nav a:hover { color: var(--lavender); background: #25223a; }
+.workspace { display: grid; grid-template-columns: 234px minmax(0, 1fr); align-items: start; gap: clamp(26px, 4vw, 53px); padding-top: 32px; padding-bottom: 56px; }
+.workspace.no-index { display: block; max-width: 805px; }
+.index { padding: 3px 16px 3px 0; border-right: 1px solid var(--line); max-height: calc(100vh - 34px); overflow-y: auto; position: sticky; top: 17px; }
+.index > details > summary { display: none; }
+.index-group + .index-group { margin-top: 10px; }
+.index-group summary { padding: 5px 8px; font-size: .83rem; letter-spacing: .025em; color: var(--tone); }
+.index ul { padding: 0; list-style: none; }
+.index a { display: block; padding: 5px 9px; border: 1px solid transparent; border-radius: 7px; text-decoration: none; color: var(--ink); font-size: .91rem; }
+.index a:hover, .index a[aria-current="page"] { color: var(--tone); background: color-mix(in srgb, var(--tone) 10%, var(--surface)); }
+.index a[aria-current="page"] { border-color: color-mix(in srgb, var(--tone) 40%, var(--line)); box-shadow: inset 3px 0 var(--tone); font-weight: 700; }
+.index a:focus-visible { outline-offset: -2px; }
+.number { display: inline-block; min-width: 3.1ch; color: var(--accent); font: 650 .83rem/1.4 var(--mono); }
+main { min-width: 0; }
+main:focus, .focus:focus { outline: none; }
+.context { margin-bottom: 8px; color: var(--tone, var(--accent)); font-size: .79rem; font-weight: 740; letter-spacing: .055em; }
+.lead { margin-top: 11px; max-width: 63ch; color: #c5cde0; }
+.panel { margin-top: 21px; padding: clamp(15px, 3.5vw, 25px); border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: 0 16px 42px #06081055; }
+.step-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+.step-count { flex: 0 0 auto; color: var(--muted); font: 600 .79rem/1 var(--mono); }
+.diagram {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #e0e5f2;
+  background-color: #0f1420;
+  background-image: linear-gradient(#8f9bb212 1px, transparent 1px), linear-gradient(90deg, #8f9bb212 1px, transparent 1px);
+  background-size: 19px 19px;
+  font: 615 clamp(.78rem, 1.75vw, .97rem)/1.65 var(--mono);
+  tab-size: 4;
+}
+.token-number { color: var(--lime); }
+.token-signal { color: var(--cyan); }
+.token-op { color: var(--lavender); }
+.note { margin-top: 10px; max-width: 68ch; white-space: pre-wrap; }
+.prompt {
+  max-width: 76ch;
+  margin-top: 13px;
+  padding: 12px 0 12px 15px;
+  border-left: 3px solid var(--lavender);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.actions, .question-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+.actions > :first-child:last-child { margin-left: auto; }
+.actions > .primary, .question-nav > :last-child { margin-left: auto; }
+.question-nav { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 22px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 43px;
+  border: 1px solid #3b475d;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-weight: 680;
+  background: var(--raised);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { background: var(--soft); }
+.primary { color: #172013; background: var(--lime); border-color: var(--lime); }
+.primary:hover { background: #e4ffc6; border-color: #e4ffc6; }
+.options { display: grid; gap: 6px; margin-top: 12px; }
+.option { text-align: left; justify-content: flex-start; white-space: pre-wrap; }
+.option[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+.option.wrong[aria-pressed="true"] { border-color: #dcac73; background: #392922; }
+.feedback { margin-top: 9px; color: var(--lime); }
+.feedback:empty { display: none; }
+.feedback.wrong { color: #ffc997; }
+.drill { margin-top: 17px; border-top: 1px solid var(--line); padding-top: 11px; }
+.drill details { margin-top: 7px; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 670; }
+.source { margin-top: 16px; color: var(--muted); font-size: .87rem; }
+.source a { color: inherit; }
+.resource-list { display: grid; gap: 10px; margin-top: 21px; padding: 0; list-style: none; }
+.resource-list li { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+[data-tone="lime"] { --tone: var(--lime); }
+[data-tone="cyan"] { --tone: var(--cyan); }
+[data-tone="lavender"] { --tone: var(--lavender); }
+.scene {
+  --tone: var(--cyan);
+  overflow: hidden;
+  margin-top: 8px;
+  border: 1px solid #394461;
+  border-radius: 12px;
+  background: #101522;
+}
+.scene-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 43px;
+  padding: 9px 14px;
+  border-bottom: 1px solid #37415a;
+  background: #1d2538;
+}
+.scene-count { color: var(--muted); font: 630 .72rem/1.2 var(--mono); white-space: nowrap; }
+.scene-top .play { min-height: 34px; margin-left: auto; padding: 4px 9px; font-size: .82rem; }
+.scene-board {
+  position: relative;
+  display: grid;
+  gap: 13px;
+  padding: 15px 14px 17px;
+  background-image: radial-gradient(circle, #899abc37 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.moving-dot {
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  left: -4px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px #1b2938, 0 0 16px 5px #d3f7a588;
+  pointer-events: none;
+}
+.scene-board.has-stack { grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); align-items: start; }
+.scene-track { min-width: 0; }
+.scene-track-title {
+  margin-bottom: 6px;
+  color: var(--tone);
+  font-size: .75rem;
+  font-weight: 670;
+  letter-spacing: .028em;
+}
+.track-scroll { overflow: auto hidden; scrollbar-width: thin; scrollbar-color: #465372 transparent; padding: 1px 1px 3px; }
+.scene-cells { display: flex; align-items: stretch; gap: 7px; min-width: max-content; }
+.scene-cell {
+  --cell-bg: #171f31;
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  flex: 1 0 auto;
+  min-width: 61px;
+  min-height: 56px;
+  padding: 7px 9px;
+  border: 1px solid #3a4865;
+  border-radius: 7px;
+  background: var(--cell-bg);
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.scene-cell[data-active="true"] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--cell-bg));
+  box-shadow: inset 0 2px var(--tone);
+}
+.scene-cell-label { color: #b9c4db; font-size: .71rem; font-weight: 670; white-space: nowrap; }
+.scene-cell-value {
+  color: #f0f3fb;
+  font: 690 clamp(.82rem, 1.75vw, 1.04rem)/1.24 var(--mono);
+  white-space: pre;
+}
+.scene-cell[data-active="true"] .scene-cell-value { color: var(--tone); }
+.scene-cells.stack { display: grid; min-width: unset; gap: 4px; }
+.stack .scene-cell {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 3px 8px; min-height: 36px; padding: 5px 9px; border-radius: 5px;
+}
+.stack .scene-cell[data-active="true"] { box-shadow: inset 3px 0 var(--tone); }
+.flow .scene-cell, .timeline .scene-cell { flex: 1 1 auto; }
+.scene-cells.flow, .scene-cells.timeline { gap: 4px; }
+.scene-connector {
+  position: relative;
+  flex: 0 0 21px;
+  align-self: center;
+  height: 16px;
+  color: #8290ab;
+}
+.scene-connector::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 4px;
+  top: 7px;
+  border-top: 2px solid currentColor;
+}
+.scene-connector::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.scene-connector[data-active="true"] { color: var(--tone); }
+.scene-pulse {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0;
+  background: var(--tone);
+  box-shadow: 0 0 9px var(--tone);
+}
+.scene-connector[data-active="true"] .scene-pulse { animation: trace-pulse .68s ease-out both; }
+@keyframes trace-pulse {
+  from { transform: translateX(-2px); opacity: .2; }
+  20% { opacity: 1; }
+  82% { opacity: 1; }
+  to { transform: translateX(17px); opacity: 0; }
+}
+.scene-annotation {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 77px;
+  padding: 11px 14px;
+  border-top: 1px solid #35415b;
+  background: #151d2c;
+}
+.scene-action { color: var(--lime); font: 690 .8rem/1.45 var(--mono); }
+.scene-explain { max-width: 64ch; color: #e0e6f4; font-size: .93rem; }
+.scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 7px;
+  padding: 9px 13px 12px;
+  background: #151d2c;
+}
+.scene-controls .btn, .scene-predict .btn { min-height: 39px; padding: 6px 10px; font-size: .86rem; }
+.scene-controls .btn[aria-disabled="true"] { opacity: .48; cursor: default; }
+.scene-controls .advance { border-color: #78b4c3; background: #253846; color: #c6f5fa; }
+.scene-controls .advance:hover { background: #304b5d; }
+.scene-predict {
+  padding: 11px 14px 13px;
+  border-top: 1px solid #52496c;
+  background: #241f36;
+}
+.scene-predict[hidden] { display: none; }
+.scene-predict h3 { margin: 3px 0 9px; color: #f1e9ff; line-height: 1.4; font-size: .96rem; letter-spacing: 0; }
+.scene-predict .tag { color: var(--lavender); font-size: .75rem; font-weight: 700; }
+.scene-predict .options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0; }
+.scene-predict .feedback { font-size: .88rem; }
+.trace-reference { margin-top: 11px; font-size: .86rem; }
+.trace-reference .diagram { margin-top: 8px; }
+@media (max-width: 530px) {
+  .scene-board.has-stack { grid-template-columns: 1fr; }
+  .scene-cell { min-width: 52px; padding-inline: 6px; }
+  .scene-controls { padding-inline: 10px; }
+  .scene-controls .btn { padding-inline: 8px; }
+  .scene-annotation { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-cell { transition: none; }
+  .scene-connector[data-active="true"] .scene-pulse { animation: none; }
+}
+@media print {
+  .scene-controls, .scene-predict { display: none; }
+  .trace-reference { display: block; }
+}
+.live-lab {
+  margin-top: 11px;
+  background: #131e26;
+  border: 1px solid #304950;
+  border-radius: 8px;
+}
+.live-lab summary { padding: 8px 12px; color: var(--cyan); }
+.live-lab[open] summary { border-bottom: 1px solid #304950; }
+.lab-body { padding: 12px; }
+.lab-body h3 { font-size: .94rem; letter-spacing: 0; }
+.lab-body .note { font-size: .88rem; color: #d8e4ef; }
+.lab-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 9px;
+  margin-bottom: 10px;
+}
+.lab-field { display: grid; gap: 4px; color: #c1d2df; font-size: .79rem; font-weight: 620; }
+.lab-field input {
+  width: 9.5rem;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid #4a6873;
+  background: #161d2a;
+  color: var(--ink);
+  font: 650 .98rem/1.3 var(--mono);
+}
+.lab-field input[type="number"] { width: 4rem; }
+.lab-field input[type="range"] { width: min(18rem, calc(100vw - 7rem)); accent-color: var(--lime); }
+.lab-field input[aria-invalid="true"] { border-color: #efb37b; }
+.lab-result { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.lab-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 70px;
+  padding: 6px 8px;
+  background: #1f2b38;
+  border: 1px solid #37515f;
+  border-radius: 5px;
+}
+.lab-label { color: #a9c0d1; font-size: .74rem; font-weight: 630; }
+.lab-value { color: var(--lime); font: 680 .89rem/1.3 var(--mono); }
+.lab-fields > button {
+  padding: 4px 8px;
+  border: 1px solid #3b5567;
+  border-radius: 5px;
+  color: var(--cyan);
+  background: #172432;
+  font-size: .76rem;
+  cursor: pointer;
+}
+.lab-fields > button:hover { color: var(--ink); background: #26374b; }
+
+.resource-list a { font-weight: 700; }
+.resource-list p { margin-top: 3px; color: var(--muted); }
+@media (min-width: 740px) { .index > details:not([open]) > :not(summary) { display: block; } }
+@media (max-width: 739px) {
+  .frame { width: calc(100% - 28px); }
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 19px; padding-top: 18px; }
+  .index { position: static; max-height: none; overflow: visible; padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .index > details > summary { display: list-item; min-height: 35px; padding: 3px 0; }
+  .index a { min-height: 38px; }
+  .top .frame { flex-wrap: wrap; padding-block: 6px; gap: 0 7px; }
+  .top nav { margin-left: auto; }
+  .top nav a { padding-inline: 7px; font-size: .85rem; }
+  .panel { margin-top: 17px; }
+}
+@media print {
+  .top, .index, .actions, .question-nav { display: none; }
+  .workspace { display: block; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <div class="frame">
+    <a class="brand" href="#learn">CMPE 180D</a>
+    <nav aria-label="Study views">
+      <a href="#learn">Learn</a>
+      <a href="#worked">Canvas mock</a>
+      <a href="#fresh">New mock</a>
+      <a href="#sources">Sources</a>
+    </nav>
+  </div>
+</header>
+<div class="frame workspace">
+  <aside class="index" id="index"></aside>
+  <main id="content" tabindex="-1"></main>
+</div>
+<script>
+window.decimalLessons = [
+  {
+    id: "unpacked",
+    title: "Add two ASCII digits with AAA",
+    short: "AAA / AAS",
+    minutes: 7,
+    source: "Mock Quiz 2 · Q2, Q6 · Brey pp. 173–175",
+    concept: "The CPU adds the codes for ‘7’ and ‘8’ like any other numbers. Watch AAA turn that raw sum into the two digits of 15.",
+    steps: [
+      {
+        label: "Put the first digit in AL",
+        visual: "AX = 0037h\n     ┌──────┬──────┐\n     │  AH  │  AL  │\n     │  00  │  37  │  ← ASCII ‘7’\n     └──────┴──────┘\n\nASCII ‘7’ = 37h    ASCII ‘8’ = 38h",
+        note: "AX holds two bytes. AH is the high byte, and AL is the low byte. A trailing h means hexadecimal. One hex digit is four bits, or a nibble. An ASCII digit has 3 in the high nibble and its numeric value in the low nibble."
+      },
+      {
+        label: "Run ADD, then AAA",
+        visual: "Start         AH:AL = 00:37\nADD AL, 38h   AH:AL = 00:6F   AF=0  CF=0\n                            0Fh + 06h = 15h\nAAA           AH:AL = 01:05   AF=1  CF=1\n                      ↑  ↑\n                    tens ones",
+        note: "AAA adds 6, keeps the low nibble, and increments AH. Here F + 6 = 15h, so keeping 5 drops 16 decimal and the net change is 6 − 16 = −10. AAA adjusts if the low nibble exceeds 9 or AF reports a carry out of that nibble."
+      },
+      {
+        label: "Make the two digits printable",
+        visual: "After AAA     AX = 0105h   numeric digits 1 and 5\nOR AX, 3030h  AX = 3135h   ASCII characters ‘1’ and ‘5’",
+        note: "OR sets the high nibble of each byte to 3. Record the decimal carry immediately after AAA. OR clears CF."
+      },
+      {
+        label: "For subtraction, use AAS after SUB",
+        visual: "Start         AH:AL = 01:32   one ten, then ASCII ‘2’\nSUB AL, 37h   AH:AL = 01:FB   AF=1  CF=1\nAAS           AH:AL = 00:05   AF=1  CF=1\n\n                         12 − 7 = 5",
+        note: "The ones digit 2 needs to borrow from the tens. AAS sees AF = 1 or a low nibble above 9, subtracts 6, decrements AH, and keeps the corrected low digit."
+      }
+    ],
+    trap: "AAA and AAS produce numeric digits. For output as text, set the high nibble of each valid digit to 3, as in OR AX, 3030h.",
+    question: {
+      prompt: "AH starts at 00h. ADD puts the sum of ASCII ‘4’ and ‘9’ in AL. What is AX right after AAA?",
+      options: ["006Dh", "0103h", "3133h"],
+      correct: 1,
+      why: "34h + 39h = 6Dh. D exceeds 9, so AAA moves one ten into AH and keeps 03h in AL."
+    },
+    drill: {
+      prompt: "AH = 01h and AL = ASCII ‘3’. Subtract ASCII ‘8’ from AL, then run AAS. Give raw AL, final AX, AF and CF.",
+      answer: "SUB gives AL = FBh and AF = 1. AAS gives AX = 0005h and AF = CF = 1. The digits encode 13 − 8 = 5."
+    }
+  },
+  {
+    id: "packed",
+    title: "Add or subtract two packed decimal digits",
+    short: "DAA / DAS",
+    minutes: 8,
+    source: "Mock Quiz 2 · Q3–4 · Brey pp. 172–173",
+    concept: "Add packed 69 and 58. You want 27 in AL and a carry of 1 for the extra hundred.",
+    steps: [
+      {
+        label: "Read both nibbles as digits",
+        visual: "One byte         high nibble   low nibble\nASCII ‘7’ 37h         3             7\nPacked  37 37h        3             7\n                      ↑             ↑\nPacked meaning      tens           ones",
+        note: "In packed BCD, both nibbles are numeric digits. This lets one byte hold 00 through 99. DAA fixes packed addition and DAS fixes packed subtraction."
+      },
+      {
+        label: "Give DAA the raw sum and both flags",
+        visual: "ADD         69h + 58h = C1h   AF=1  CF=0\nDAA ones    C1h + 06h = C7h   AF=1 from 9 + 8\nDAA high    C7h + 60h = 127h  original C1h > 99h\n\nResult      AL = 27h   CF=1  →  127 decimal",
+        note: "Check the ones against the low nibble and incoming AF. Check the hundreds against the original AL and incoming CF. Before DAA, CF describes a carry out of the whole hex byte. After DAA it describes the extra decimal hundred."
+      },
+      {
+        label: "Run the same checks after SUB",
+        visual: "SUB         42h − 17h = 2Bh   AF=1  CF=0\nDAS ones    2Bh − 06h = 25h   ones borrow\nDAS high    skip              original 2Bh ≤ 99h, CF=0\n\nResult      AL = 25h   CF=0  →  25 decimal",
+        note: "The ones check triggers when the low nibble exceeds 9 or incoming AF = 1. The high check triggers when original AL > 99h or incoming CF = 1. DAA adds the corrections. DAS subtracts them."
+      },
+      {
+        label: "Treat CF as the hundreds borrow after DAS",
+        visual: "SUB         28h − 43h = E5h   AF=0  CF=1\nDAS ones    skip\nDAS high    E5h − 60h = 85h\n\nResult      AL = 85h   CF=1  →  85 − 100 = −15",
+        note: "The result in AL wraps within two packed digits. CF tells you whether to subtract 100 from that value."
+      }
+    ],
+    trap: "Write down AL, AF and CF straight after ADD or SUB. Run the adjust instruction while those flags still hold.",
+    question: {
+      prompt: "Packed 29h + 18h gives AL = 41h, AF = 1 and CF = 0. What decimal digit pair does DAA leave in AL?",
+      options: ["41h", "47h", "A7h"],
+      correct: 1,
+      why: "AF = 1 triggers the +06h ones correction, even though the low nibble is 1. The original 41h and CF = 0 skip the +60h correction."
+    },
+    drill: {
+      prompt: "Trace packed 52h − 38h through DAS. Give raw AL, the correction, final AL, and CF.",
+      answer: "SUB gives AL = 1Ah, AF = 1, CF = 0. DAS subtracts 06h to produce 14h. The original AL and CF skip the high correction, so CF stays 0."
+    }
+  },
+  {
+    id: "muldiv",
+    title: "Put AAM after MUL and AAD before DIV",
+    short: "AAM / AAD",
+    minutes: 6,
+    source: "Mock Quiz 2 · Q1, Q5 · Brey pp. 173–175",
+    concept: "Multiply 7 × 8 and split 56 into two digits. Then combine the digits 4 and 7 so the CPU can divide 47 by 6.",
+    steps: [
+      {
+        label: "Split the product into tens and ones",
+        visual: "AL = 07h, BL = 08h\nMUL BL      AX = 0038h = 56 decimal\nAAM         56 = 10 × 5 + 6\n            AH = 05h (tens)   AL = 06h (ones)\n            AX = 0506h",
+        note: "MUL treats its input as an ordinary number. The product of two decimal digits fits in AL, and AAM divides that byte by 10. It puts the quotient in AH and the remainder in AL."
+      },
+      {
+        label: "Combine the digits, then divide",
+        visual: "Start       AH = 04h (tens)   AL = 07h (ones)\nAAD         10 × 4 + 7 = 47 → AX = 002Fh\nDIV BL      BL = 06h → 47 = 6 × 7 + 5\n            AL = 07h (quotient)   AH = 05h (remainder)",
+        note: "AAD puts the combined number in AL and clears AH. DIV with a byte operand takes the whole AX as the dividend."
+      }
+    ],
+    trap: "AAM puts the tens in AH. Byte DIV puts the quotient in AL.",
+    question: {
+      prompt: "AX holds the unpacked digits 6 and 3, written 0603h. What is AX immediately after AAD?",
+      options: ["0063h", "0306h", "003Fh"],
+      correct: 2,
+      why: "AAD combines 6 × 10 + 3 into 63 decimal, or 3Fh, and clears AH."
+    },
+    drill: {
+      prompt: "Starting with AX = 0705h, divide the unpacked decimal number 75 by 8. Give AX after AAD, then AL and AH after DIV.",
+      answer: "AAD → AX = 004Bh (75 decimal). DIV by 8 → AL = 09h, AH = 03h because 75 = 8 × 9 + 3."
+    }
+  }
+];
+
+window.controlLessons = [
+  {
+    id: "jmp",
+    title: "JMP changes where the CPU reads next",
+    short: "Jumps",
+    minutes: 8,
+    source: "Mock Quiz 2 · Q8–10 · Quiz 2 Review",
+    concept: "Jump backward from 0120h to 0110h. Find the distance the CPU stores in the instruction.",
+    steps: [
+      {
+        label: "Measure from the next IP",
+        visual: "JMP starts 0120h ── [ EB ?? ] ── next IP 0122h\nTarget 0110h       ←──── −12h ────┘\n0110h − 0122h = −12h → EEh\nMachine bytes = EB EE",
+        note: "IP is the instruction pointer. After reading both bytes of this short jump, the CPU is at 0122h. The offset −12h fits in one signed byte. Encode it as 100h − 12h = EEh."
+      },
+      {
+        label: "Tell the four forms apart",
+        visual: "Legacy 16-bit code\nShort relative     EB + signed byte        2 bytes\nNear relative      E9 + signed word        3 bytes\nDirect far         EA + offset + segment   5 bytes\nNear indirect      JMP BX or JMP [memory]  length varies",
+        note: "Short reaches −128 to +127 bytes from next IP. Near relative reaches −32,768 to +32,767. Both keep CS, the code segment. Far replaces CS and IP. JMP BX copies BX into IP."
+      },
+      {
+        label: "Write address bytes in their stored order",
+        visual: "JMP near at 1100h → target 10F0h\nnext IP = 1103h → displacement = −13h = FFEDh\nbytes = E9 ED FF\n\nJMP far to 2B00:1234 → bytes = EA 34 12 00 2B",
+        note: "Write each word low byte first. For direct far JMP, write the offset word before the segment word."
+      }
+    ],
+    question: {
+      prompt: "A short JMP starts at 0200h. Which is the highest address it can reach?",
+      options: ["027Fh", "0280h", "0281h", "0282h"],
+      correct: 2,
+      why: "Next IP = 0202h. The largest signed 8-bit offset is +127 = +7Fh. 0202h + 007Fh = 0281h."
+    },
+    drill: {
+      prompt: "In 16-bit code, encode a short jump from 0300h back to 02ECh.",
+      answer: "Next IP = 0302h. Displacement = 02ECh − 0302h = −16h, which fits in signed 8 bits and encodes as EAh. The two bytes are EB EA."
+    },
+    trap: "Subtract the next IP, which includes every byte of the jump instruction. Check the range before encoding."
+  },
+  {
+    id: "jcc",
+    title: "The same CMP can give two different orderings",
+    short: "CMP and Jcc",
+    minutes: 7,
+    source: "Mock Quiz 2 · Q11 · Quiz 2 Review",
+    concept: "Compare 7Fh with FFh. Interpret the bytes first as unsigned numbers and then as signed numbers.",
+    steps: [
+      {
+        label: "Subtract the same bytes in both interpretations",
+        visual: "AL=7Fh      BL=FFh\nCMP AL,BL   7Fh − FFh → 80h (8-bit result)\nCF=1        ZF=0        SF=1        OF=1",
+        note: "CMP saves the flags and discards the difference. CF records the unsigned borrow, ZF tests for zero, SF copies the result’s top bit, and OF reports that the exact signed difference fell outside −128 through 127."
+      },
+      {
+        label: "Pick the interpretation the question asks for",
+        visual: "Unsigned     127 < 255 → JB taken\nSigned       127 >  −1 → JG taken\n                         SF=OF, ZF=0",
+        note: "Unsigned FFh means 255, so the CPU needs a borrow. Signed FFh means −1, so the true difference is 128. It wraps to 80h, and OF accounts for the misleading sign bit."
+      },
+      {
+        label: "Read the branch name as a flag check",
+        visual: "Meaning      Branch for <    Branch for >\nUnsigned     JB   CF=1       JA   CF=0 and ZF=0\nSigned       JL   SF≠OF      JG   SF=OF and ZF=0\nEquality     JE   ZF=1       JNE  ZF=0",
+        note: "Above and below are unsigned. Greater and less are signed. Add equality with JBE, JAE, JLE, or JGE."
+      }
+    ],
+    question: {
+      prompt: "After CMP AL, BL with AL=FFh and BL=01h, which branches are taken for unsigned and signed ordering, respectively?",
+      options: ["JB and JL", "JA and JG", "JA and JL", "JB and JG"],
+      correct: 2,
+      why: "Unsigned 255 > 1, so JA. Signed −1 < 1, so JL. FEh is nonzero, needs no unsigned borrow, and has SF=1 and OF=0."
+    },
+    drill: {
+      prompt: "What are the unsigned and signed orderings after CMP AL, BL with AL=81h and BL=7Eh? Which strict branch is taken in each?",
+      answer: "Unsigned 129 > 126, so JA is taken. Signed −127 < 126, so JL is taken. The result wraps to 03h with SF=0 and OF=1, which satisfies JL."
+    },
+    trap: "Keep the operand order as written. CMP AL, BL uses AL − BL."
+  },
+  {
+    id: "call",
+    title: "CALL saves the return address on the stack",
+    short: "CALL and RET",
+    minutes: 9,
+    source: "Mock Quiz 2 · Q12 · Quiz 2 Review",
+    concept: "A near CALL saves a return IP. A far CALL also saves the old CS. The return address points to the instruction immediately after CALL.",
+    steps: [
+      {
+        label: "Near CALL saves one word",
+        visual: "16-bit code at 3456:0100, SP=8000h\nCALL near target 0150h\nnext IP = 0103h; rel16 = 004Dh; bytes = E8 4D 00\n\nSP after = 7FFEh\n[SS:7FFEh]  03h       [SS:7FFFh]  01h\n               return IP = 0103h",
+        note: "SP is the stack pointer and SS is the stack segment. A 16-bit push subtracts two from SP and stores the word low byte first at the new SS:SP."
+      },
+      {
+        label: "Far CALL saves two words",
+        visual: "16-bit code at 3456:0100, SP=8000h\nCALL far target 2222:0630 → bytes 9A 30 06 22 22\nnext IP = 0105h; push old CS, then return IP\n\nAddress       7FFCh   7FFDh   7FFEh   7FFFh\nStored byte     05      01      56      34\n              └─ IP 0105h ─┘  └─ CS 3456h ─┘\nSP after → 7FFCh",
+        note: "A direct far CALL with a 16-bit offset and 16-bit segment is five bytes. At final SP, the return IP is the first word."
+      },
+      {
+        label: "Match the return instruction to the saved words",
+        visual: "RET   (near)  pop IP            SP increases by 2\nRETF  (far)   pop IP → pop CS   SP increases by 4",
+        note: "These increments assume ordinary returns without immediate extra stack cleanup. In the far example, RETF restores 3456:0105 and returns SP to 8000h."
+      }
+    ],
+    question: {
+      prompt: "In 16-bit code, a direct far CALL starts at 1234:0200 with SP=1000h. What ends up in the word at the new SP?",
+      options: ["1234h at 0FFEh", "0200h at 0FFCh", "0205h at 0FFCh", "0203h at 0FFEh"],
+      correct: 2,
+      why: "Two 16-bit pushes leave SP=0FFCh. The return IP 0205h is on top because five bytes were consumed. The old CS is in the next word."
+    },
+    drill: {
+      prompt: "A 16-bit near CALL at IP=0800h targets 07F0h. Give the three instruction bytes, return IP, and SP change.",
+      answer: "Next IP = 0803h. Displacement = 07F0h − 0803h = −13h = FFEDh. Bytes are E8 ED FF. CALL saves 0803h and subtracts 2 from SP."
+    },
+    trap: "Keep the call’s destination and the saved return address separate on paper. On a far call, low-to-high stack memory holds return IP first, then old CS."
+  },
+  {
+    id: "loops",
+    title: "A MASM procedure can sum an array with LOOP",
+    short: "LOOP and USES",
+    minutes: 9,
+    source: "Mock Quiz 2 · Q13 · x86 Programming Guide Part II",
+    concept: "Track an accumulator, an address, and a count. In 16-bit code with default address size, LOOP decrements CX and branches if CX is still nonzero.",
+    steps: [
+      {
+        label: "Give each register a job",
+        visual: "Input    DS:SI = address of first BYTE\n         CX = element count\nScratch  DX = byte expanded to a 16-bit word\nOutput   AX = running sum, starting at 0",
+        note: "USES tells MASM to save listed registers on entry and restore them before returning. Keep AX available for the result."
+      },
+      {
+        label: "Trace only the registers that change",
+        visual: "BYTE array: F0h, 30h, 05h\n             AX sum     SI offset    CX left\nBefore        0000h        +0           3\nRead F0h      00F0h        +1           2\nRead 30h      0120h        +2           1\nRead 05h      0125h        +3           0 → RET",
+        note: "At return, MASM restores SI, CX, and DX from the stack. AX carries the 16-bit result back to the caller."
+      },
+      {
+        label: "Write the loop, including the empty case",
+        visual: "SumBytes PROC NEAR USES si cx dx\n    xor ax, ax\n    xor dx, dx\n    jcxz sumDone\nsumNext:\n    mov dl, [si]\n    add ax, dx\n    inc si\n    loop sumNext\nsumDone:\n    ret\nSumBytes ENDP",
+        note: "JCXZ skips the first read when CX=0. Each MOV loads only DL, so DH stays zero. Adding DX keeps carries into the upper byte of AX."
+      },
+      {
+        label: "Spot the loop shape before you code",
+        visual: "for         init → test → body → update → back to test\nwhile              test → body → back to test\nrepeat      body → test → repeat until true",
+        note: "A top test can skip the body. A bottom test runs the body once. The JCXZ guard gives the counted sum a safe zero-iteration path."
+      }
+    ],
+    question: {
+      prompt: "CX starts at 0000h. You execute LOOP once without an empty-array guard in 16-bit code. What happens?",
+      options: ["CX stays zero and LOOP falls through", "CX becomes FFFFh and LOOP branches", "CX becomes 0001h and LOOP falls through"],
+      correct: 1,
+      why: "LOOP first decrements CX. Zero wraps to FFFFh, which is nonzero, so the branch is taken."
+    },
+    drill: {
+      prompt: "In a 16-bit sum procedure, CX starts at 2 and the BYTE array is E0h, 40h. Give AX at return and explain why ADD AL, [SI] would lose part of the result.",
+      answer: "AX returns 0120h. An 8-bit ADD stores only the low byte, 20h, in AL. Widen each byte to a zero-extended 16-bit value before adding it to AX."
+    },
+    trap: "With the body above LOOP, CX=0 still executes the first body unless you guard it. Include the input registers that must be preserved in USES."
+  },
+  {
+    id: "search",
+    title: "LOOPNE searches until a match or the end",
+    short: "Array search",
+    minutes: 9,
+    source: "Mock Quiz 2 · Q14 · x86 Programming Guide Part II",
+    concept: "LOOPNE repeats only if the count remains nonzero and ZF is clear. Set ZF with CMP so it tracks whether the current item matches the key.",
+    steps: [
+      {
+        label: "Read the two ways the loop exits",
+        visual: "compare item to key → decrement count\n                          ↓\nContinue if count ≠ 0 AND ZF = 0\nStop if count = 0 OR ZF = 1",
+        note: "Both a match and running out of items can stop the loop. Check the match itself after the loop to distinguish them."
+      },
+      {
+        label: "Use .IF to report match or miss",
+        visual: "FindByte PROC NEAR USES cx dx\n    xor bx, bx\n    jcxz findMissing\nfindNext:\n    mov dl, [si+bx]\n    inc bx\n    cmp dl, al\n    loopne findNext\n    .IF dl == al\n        dec bx\n    .ELSE\n        mov bx, 0FFFFh\n    .ENDIF\n    ret\nfindMissing:\n    mov bx, 0FFFFh\n    ret\nFindByte ENDP",
+        note: "16-bit MASM example. DS:SI points to the bytes, CX holds the count, AL holds the key, and DL receives each byte. BX returns the zero-based index or FFFFh for a miss."
+      },
+      {
+        label: "Put the last-element case on paper",
+        visual: "Search for 4 in [7, 9, 4]\nIndex    Item    CX after LOOPNE    ZF    Return\n  0       7             2            0    keep going\n  1       9             1            0    keep going\n  2       4             0            1    index 2\n\nIf the last item were 8 instead:\n  2       8             0            0    FFFFh",
+        note: "CX is zero in both last-item outcomes. Checking the last comparison tells you which value to return."
+      }
+    ],
+    question: {
+      prompt: "The current byte matches the key and CX is 4 just before 16-bit LOOPNE. What happens?",
+      options: ["CX stays 4 and execution falls through", "CX becomes 3 and execution falls through", "CX becomes 3 and branches again"],
+      correct: 1,
+      why: "LOOPNE always decrements the counter. The match set ZF=1, so execution falls through even though three items remain."
+    },
+    drill: {
+      prompt: "Why can INC BX between CMP and LOOPNE break a search? Give one way to maintain a correct check.",
+      answer: "INC replaces ZF with its own result. Move INC before CMP so LOOPNE sees the comparison’s ZF."
+    },
+    trap: "Place CMP next to LOOPNE to let the branch see the match flags. A final count of zero can mean a last-item match or a miss."
+  }
+];
+
+window.hardwareLessons = [
+  {
+    id: "pins",
+    title: "Follow the address and data",
+    short: "Bus & pins",
+    minutes: 7,
+    source: "Mock Q15, 18–19 · Brey pp. 302–306, 310–315",
+    concept: "To read a byte, the CPU sends an address and memory sends data back. The same wires carry both, in turn.",
+    steps: [
+      {
+        label: "Follow a memory read across the shared wires",
+        visual: "                 T1: select a byte       Later: read that byte\nAD pins          CPU ──address──→ latch  CPU ←──data── memory\nALE              high, then falls        low\nAddress to RAM   follows the CPU         holds the saved address",
+        note: "ALE lets a 74LS373 or 74LS573 latch follow the address while high. When ALE falls, the latch holds the address so the AD pins can switch to data. The upper address/status lines also need a latch."
+      },
+      {
+        label: "Compare the wires on the two chips",
+        visual: "Chip   Address bits   Data bits   Shared address/data pins\n8086       20            16             AD15–AD0\n8088       20             8              AD7–AD0",
+        note: "Both can address 2²⁰ bytes. The 8086 uses BHE# to enable its upper data byte, D15–D8. The # marks an active-low signal."
+      },
+      {
+        label: "Separate holding an address from driving a load",
+        visual: "74LS373   hold address       ALE\n74LS244   one-way buffer     address / control\n74LS245   two-way buffer     data, direction set by DT/R",
+        note: "Brey's fully buffered designs use 244 / 245 / 373 counts of 2 / 1 / 2 for the 8088 and 1 / 2 / 3 for the 8086. Buffers drive more loads and add propagation delay. The 8086 needs the extra data transceiver for its upper byte."
+      },
+      {
+        label: "Match each signal to a job",
+        visual: "ALE     capture address     BHE#   enable high data byte\nREADY   allow bus progress   TEST   checked by WAIT\nHOLD    request bus          HLDA   acknowledge HOLD\nDT/R    data direction       DEN#   enable data buffers",
+        note: "When HOLD is granted in minimum mode, the CPU asserts HLDA and releases the buses. CLK supplies timing, VCC is +5 V, and both GND pins go to ground."
+      }
+    ],
+    question: {
+      prompt: "AD7–AD0 already carry data. How does memory still see the low address bits?",
+      options: ["READY copies the address", "A latch saved them when ALE fell", "The 74LS245 stores the address"],
+      correct: 1,
+      why: "ALE controls the address latch. The saved address stays at the latch outputs while AD7–AD0 switch to data."
+    },
+    drill: {prompt: "From memory, sketch T1 and T2 onward on a shared AD wire. Label ALE and the latch output.", answer: "T1: AD = address and ALE is high. At ALE falling, the latch stores the address. After T1, the AD lines can carry data while latch outputs keep the address stable."},
+    trap: "BHE# selects the upper data byte on the 8086. Both CPUs have 20 address bits."
+  },
+  {
+    id: "clock",
+    title: "Turn a crystal into a bus-cycle time",
+    short: "Clock & bus cycle",
+    minutes: 6,
+    source: "Mock Q16 · Brey pp. 307–310, 315–316 · Figs. 9–9, 9–10",
+    concept: "The crystal drives the 8284A. The CPU runs at one-third of that frequency. Each bus state lasts one CPU clock period.",
+    steps: [
+      {
+        label: "Follow the clock tree",
+        visual: "18 MHz crystal ──────────→ OSC    18 MHz\n       └────÷3────────────→ CLK     6 MHz\n                 └──÷2───→ PCLK    3 MHz",
+        note: "CLK clocks the CPU. PCLK clocks peripherals. OSC tracks the crystal (or external frequency input if selected)."
+      },
+      {
+        label: "Convert one clock period",
+        visual: "T = 1 / CLK\nT in ns = 1,000 / CLK in MHz\n6 MHz → 1,000/6 ns ≈ 166.7 ns",
+        note: "Carry the unrounded period through the calculation when possible."
+      },
+      {
+        label: "Count the boxes",
+        visual: "normal     [T1][T2]        [T3][T4]   4 clocks\n2 waits    [T1][T2][Tw][Tw][T3][T4]   6 clocks\n6 MHz →        666.7 ns or         1,000 ns",
+        note: "One T state takes one CPU clock. The full cycle always includes T1 through T4, plus any waits."
+      },
+      {
+        label: "Compare a read and a write after T1",
+        visual: "       T2 command   Who drives data?   When is data taken?\nRead   RD# low      memory ──→ CPU     CPU samples at end of T3\nWrite  WR# low      CPU ──→ memory     memory takes it as WR# rises",
+        note: "Both start with the CPU putting the address on the bus in T1. T4 closes the transfer and releases the command."
+      }
+    ],
+    question: {
+      prompt: "A 12 MHz crystal supplies the 8284A. How long does a full bus cycle with one wait state take?",
+      options: ["250 ns", "1,000 ns", "1,250 ns"],
+      correct: 2,
+      why: "CLK = 12/3 = 4 MHz, so a T state is 250 ns. Five states × 250 ns = 1,250 ns."
+    },
+    drill: {prompt: "With a 30 MHz crystal, find CLK, PCLK, OSC, T, and the no-wait bus-cycle duration.", answer: "CLK = 10 MHz, PCLK = 5 MHz, OSC = 30 MHz, T = 100 ns, and 4T = 400 ns."},
+    trap: "Use CLK for the period. The crystal and OSC run three times faster."
+  },
+  {
+    id: "wait",
+    title: "Give slow memory enough time",
+    short: "Wait states",
+    minutes: 7,
+    source: "Mock Q17 · Brey pp. 316–322 · Figs. 9–14, 9–18",
+    concept: "A full bus cycle takes four clocks before waits. Memory has a shorter window to see a stable address and deliver valid data.",
+    steps: [
+      {
+        label: "Compare the full cycle with the read window",
+        visual: "                [T1] [T2] [Tw if needed] [T3] [T4]\nFull cycle      |───────────────────────────────→|\nRead deadline   |──────────────────────────→|\n\nFull cycle  = (4 + waits)T\nRead window = (3 + waits)T − TCLAV − TDVCL",
+        note: "TCLAV is how long memory waits for a valid address. TDVCL is how early the CPU needs data before it samples. Both reduce the time memory can use."
+      },
+      {
+        label: "Compute the budget at 4 MHz",
+        visual: "T = 1,000/4 = 250 ns\nTCLAV = 100 ns     TDVCL = 25 ns\n0 waits  →  3(250) − 100 − 25 = 625 ns\n1 wait   →  625 + 250 = 875 ns\n2 waits  →  875 + 250 = 1,125 ns",
+        note: "Each wait contributes one more T. For 900 ns memory, 1 wait gives 875 ns, so 2 waits are needed. Pick the first budget that meets or exceeds the memory's access time."
+      },
+      {
+        label: "Trace what READY does",
+        visual: "READY high at sample  →  [T1][T2]    [T3][T4]\nREADY low at sample   →  [T1][T2][Tw][T3][T4]\n                         high during Tw lets T3 follow",
+        note: "In Brey's sequence, READY is checked at the end of T2 and again during inserted wait states. Fig. 9–18 shows repeated waits generated by the circuit."
+      }
+    ],
+    question: {
+      prompt: "The no-wait budget is 400 ns and T is 150 ns. What is the smallest number of waits for 560 ns memory?",
+      options: ["0", "1", "2"],
+      correct: 2,
+      why: "One wait gives 550 ns. Two waits give 700 ns, which meets the 560 ns access time."
+    },
+    drill: {prompt: "At 5 MHz, TCLAV = 105 ns and TDVCL = 25 ns. Find the no-wait window and the smallest number of waits for 850 ns memory.", answer: "T = 200 ns. Window = 3(200) − 105 − 25 = 470 ns. One wait gives 670 ns. Two give 870 ns, so use two."},
+    trap: "For minimum waits, round the number of extra clocks up. Equality meets the budget."
+  },
+  {
+    id: "mode",
+    title: "Choose minimum or maximum mode",
+    short: "Modes & interrupts",
+    minutes: 6,
+    source: "Mock Q18, 20 · Brey pp. 303–306, 323–325",
+    concept: "The mode pin determines who generates bus control. Minimum mode is for a simpler single-processor system. Maximum mode supports an external coprocessor such as the 8087.",
+    steps: [
+      {
+        label: "Draw the two signal paths",
+        visual: "MN/MX# = 1   CPU ── RD#/WR#/ALE ─────────────→ bus\nMN/MX# = 0   CPU ── S2:S1:S0 ──→ 8288 ──────→ bus\n             CPU ── QS1:QS0 ────────────────→ 8087",
+        note: "Connect MN/MX# to +5 V for minimum mode or ground for maximum mode. In maximum mode, the 8288 decodes status bits and generates bus commands. QS1 and QS0 expose instruction-queue status to the 8087."
+      },
+      {
+        label: "Follow two interrupt routes",
+        visual: "INTR → IF = 1? → CPU acknowledges using INTA#\nNMI  → directly accepted regardless of IF → vector 2",
+        note: "INTR is a maskable interrupt request. INTA# is its acknowledge. NMI is the nonmaskable interrupt input, commonly used for urgent hardware events."
+      },
+      {
+        label: "Know where reset lands",
+        visual: "RESET → CS:IP = FFFF:0000 → physical FFFF0h\n      → IF = 0",
+        note: "After reset, the first fetch is at FFFF0h, and maskable INTR is disabled. Minimum mode can generate its control signals directly and avoids the 8288."
+      }
+    ],
+    question: {
+      prompt: "Which setup supports an 8087 coprocessor?",
+      options: ["MN/MX# high, use HOLD and HLDA", "MN/MX# low, with the 8288 generating bus commands", "MN/MX# high, with PCLK driving the data bus"],
+      correct: 1,
+      why: "Ground selects maximum mode. The 8288 turns the CPU's status outputs into command signals."
+    },
+    drill: {prompt: "IF is clear just after reset. Which input can still request its interrupt, and what vector does it use?", answer: "NMI is taken regardless of IF and uses vector 2. INTR is masked while IF = 0."},
+    trap: "MN/MX# low selects maximum mode. Remember that the # applies to MX."
+  }
+];
+
+window.mockDecimal = {
+  worked: [
+    {
+      n: 1,
+      title: "Which adjustment runs first?",
+      prompt: "Choose the instruction that prepares the operands before the arithmetic it supports.\nA. AAA\nB. AAM\nC. AAD\nD. DAS",
+      steps: [
+        {
+          label: "Put each instruction beside its operation",
+          visual: "ADD → AAA       MUL → AAM\nSUB → DAS       AAD → DIV",
+          note: "C. AAD comes first. It combines AH and AL from two unpacked decimal digits into one ordinary number in AX for DIV."
+        }
+      ]
+    },
+    {
+      n: 2,
+      title: "Trace an ASCII sum through AAA",
+      prompt: "Start with AX = 0038h. Execute ADD AL, '6', then AAA, then OR AX, 3030h. Find AL and AF after ADD, AX and CF after AAA, and the two ASCII characters after OR.",
+      steps: [
+        {
+          label: "ADD the character codes",
+          visual: "AL = 38h ('8')\n       + 36h ('6')\n       = 6Eh\nLow nibble: 8 + 6 = 14, so AF = 0",
+          note: "AF tracks a carry out of four bits. The low sum E fits in four bits."
+        },
+        {
+          label: "Carry into AH",
+          visual: "AL: 6Eh + 06h → 74h → keep 04h\nAH: 00h + 01h → 01h\nAX = 0104h     CF = 1",
+          note: "AAA sees low nibble E > 9, so it sets AF and CF and moves one decimal ten into AH."
+        },
+        {
+          label: "Convert the digits to characters",
+          visual: "AX           01 04\nOR 3030h     30 30\n             ─────\nResult       31 34  →  '1' '4'",
+          note: "AX = 3134h. Reading AH followed by AL gives the ASCII string ‘14’."
+        }
+      ]
+    },
+    {
+      n: 3,
+      title: "Add 58 and 67 in packed BCD",
+      prompt: "Put 58h in AL, add 67h, and run DAA. Give AL, AF and CF after ADD. Show the DAA corrections, final AL and CF, and the decimal total.",
+      steps: [
+        {
+          label: "Track the flags from ADD",
+          visual: "58h + 67h = BFh\n8 + 7 = Fh     → AF = 0\nBFh < 100h     → CF = 0",
+          note: "Both original flags are clear. The low digit F still exceeds the decimal limit of 9."
+        },
+        {
+          label: "Fix the ones and the hundreds",
+          visual: "BFh + 06h = C5h     low F > 9\nC5h + 60h = 125h    original AL = BFh > 99h\nFinal AL = 25h      final CF = 1",
+          note: "CF means an extra decimal hundred after DAA. Read 1 | 2 | 5 as 125 decimal."
+        }
+      ]
+    },
+    {
+      n: 4,
+      title: "Subtract 17 from 41 in packed BCD",
+      prompt: "Put 41h in AL, subtract 17h, and run DAS. Find AL and AF after SUB, the correction, and final AL and CF.",
+      steps: [
+        {
+          label: "Subtract the hex byte values",
+          visual: "41h − 17h = 2Ah\n1 < 7     → AF = 1\n41h > 17h → CF = 0",
+          note: "SUB needs a borrow into the low nibble. The full byte can cover the subtraction."
+        },
+        {
+          label: "Subtract the ones correction",
+          visual: "2Ah − 06h = 24h\nOriginal AL 2Ah ≤ 99h and original CF = 0\nFinal AL = 24h, CF = 0",
+          note: "The original AL and CF leave the high correction off. The result is 24 decimal."
+        }
+      ]
+    },
+    {
+      n: 5,
+      title: "Split a product and combine a dividend",
+      prompt: "(a) AL = 8 and BL = 6. Run MUL BL, then AAM. Show the division AAM performs and find AX.\n(b) AX = 0409h holds the unpacked digits 4 and 9. Run AAD, set BL to 7, and execute DIV BL. Find AX immediately after AAD, then the quotient and remainder.",
+      steps: [
+        {
+          label: "(a) Split the binary product by ten",
+          visual: "MUL BL     8 × 6 = 48 decimal → AX = 0030h\nAAM        48 = 10 × 4 + 8\n           AH = 04h   AL = 08h   AX = 0408h",
+          note: "AAM stores the tens in AH and the ones in AL."
+        },
+        {
+          label: "(b) Combine the digits before DIV",
+          visual: "AAD        10 × 4 + 9 = 49 → AX = 0031h\nDIV BL     49 = 7 × 7 + 0\n           AL = 07h quotient   AH = 00h remainder",
+          note: "DIV with an 8-bit divisor uses all of AX as its dividend and gives the quotient in AL."
+        }
+      ]
+    },
+    {
+      n: 6,
+      title: "Trace a subtraction that needs a borrow",
+      prompt: "Start with AX = 0033h. Execute SUB AL, '7' and then AAS. Give AL and AF after SUB and AX and CF after AAS. Explain the corrected low digit and the change to AH.",
+      steps: [
+        {
+          label: "Record the result of SUB",
+          visual: "33h − 37h = FCh (low 8 bits)\n3 < 7 → AF = 1",
+          note: "The byte subtraction also gives CF = 1. The ones digit needs a borrow."
+        },
+        {
+          label: "Adjust the low digit and record the borrow",
+          visual: "AL: FCh − 06h → F6h → keep 06h\nAH: 00h − 01h → FFh (wrap)\nAX = FF06h     CF = 1",
+          note: "Borrow one ten to compute 13 − 7 = 6 for the ones column. AH records the borrow from the tens column, even though it started at zero."
+        }
+      ]
+    },
+    {
+      n: 7,
+      title: "Check the five adjustment rules",
+      prompt: "Mark each claim true or false. Fix the false ones.\n(a) Unpacked BCD fits two digits in one byte.\n(b) DAA and DAS adjust AL, with no adjustment to AH.\n(c) Base-10 AAM divides AL by 10, placing the quotient in AH and remainder in AL.\n(d) AAA is the adjust instruction after adding two packed bytes.\n(e) When AAA applies its +6 correction, it sets CF to 1.",
+      steps: [
+        {
+          label: "Check the storage format first",
+          visual: "(a) False   Unpacked: one digit per byte\n            Packed: two digits per byte\n(b) True    DAA/DAS adjust AL and update flags",
+          note: "AH is a separate register byte. Packed BCD keeps both digits inside AL."
+        },
+        {
+          label: "Match the instruction to its output",
+          visual: "(c) True    AAM: AH = quotient, AL = remainder\n(d) False   For packed addition: ADD → DAA\n(e) True    With the AAA correction: AF = CF = 1",
+          note: "AAA adjusts the individual decimal digit after ADD. The carry is recorded in AH and CF."
+        }
+      ]
+    }
+  ],
+  fresh: [
+    {
+      title: "Place each instruction in its pair",
+      prompt: "For each row, insert AAA, DAS, AAM or AAD in the blank. Use each once.\n(a) Unpacked addition: ADD → ___\n(b) Packed subtraction: SUB → ___\n(c) Unpacked multiplication: MUL → ___\n(d) Unpacked division: ___ → DIV",
+      steps: [
+        {
+          label: "Follow where the representation changes",
+          visual: "(a) ADD → AAA             (c) MUL → AAM\n(b) SUB → DAS             (d) AAD → DIV",
+          note: "AAM splits a product into digits. AAD combines two digits before division. ASCII or unpacked addition uses AAA, while packed subtraction uses DAS."
+        }
+      ]
+    },
+    {
+      title: "Add two ASCII nines",
+      prompt: "AH starts at 00h and AL holds the ASCII character ‘9’. Run ADD AL, '9', then AAA, then OR AX, 3030h. Give raw AL and AF, adjusted AX and CF, and the ASCII result.",
+      steps: [
+        {
+          label: "Recognize a wrapped nibble",
+          visual: "39h + 39h = 72h\n9 + 9 = 12h → AF = 1",
+          note: "The low nibble is 2 after ADD because 18 decimal crossed the 16-value hex boundary."
+        },
+        {
+          label: "Use AF to trigger AAA",
+          visual: "72h + 06h → 78h → AL = 08h\nAH = 01h  → AX = 0108h, CF = 1\nAX OR 3030h → 3138h → '18'",
+          note: "The incoming AF tells AAA to correct even though the visible low nibble is 2."
+        }
+      ]
+    },
+    {
+      title: "Follow the carry out of packed addition",
+      prompt: "Add packed 97h and 85h, then run DAA. Find raw AL, AF and CF, both correction decisions, and the final decimal result.",
+      steps: [
+        {
+          label: "Keep the carry that does not fit in AL",
+          visual: "97h + 85h = 11Ch\nAL = 1Ch   AF = 0   CF = 1",
+          note: "7 + 5 fits in four bits but gives the hex digit C. The full byte sum exceeds FFh."
+        },
+        {
+          label: "Act on the saved flags",
+          visual: "1Ch + 06h = 22h     low C > 9\n22h + 60h = 82h     incoming CF = 1\nFinal AL = 82h, CF = 1 → 182 decimal",
+          note: "The high correction runs because the original CF is set, even though the original AL is below 99h."
+        }
+      ]
+    },
+    {
+      title: "Read a negative packed result",
+      prompt: "Subtract packed 52h from 38h and run DAS. Report AL, AF and CF before DAS, show the corrections, and read the signed decimal result.",
+      steps: [
+        {
+          label: "Check the nibble and the full byte",
+          visual: "38h − 52h = −1Ah → AL = E6h\n8 ≥ 2 → AF = 0\n38h < 52h → CF = 1",
+          note: "The hexadecimal subtraction needs a borrow across the whole byte."
+        },
+        {
+          label: "Apply the high correction",
+          visual: "Ones correction: skip\nHigh correction: E6h − 60h = 86h\nFinal AL = 86h, CF = 1 → 86 − 100 = −14",
+          note: "Packed 86 represents the wrapped two-digit portion. CF records that a hundred was borrowed."
+        }
+      ]
+    },
+    {
+      title: "Convert around multiplication and division",
+      prompt: "(a) AL = 7 and BL = 9. Run MUL BL and then AAM. Find AX after each instruction.\n(b) AX = 0508h holds unpacked 58. Run AAD, then divide by BL = 9. Find AX after AAD and after DIV.",
+      steps: [
+        {
+          label: "(a) Split 63 into two positions",
+          visual: "MUL BL    7 × 9 = 63 → AX = 003Fh\nAAM       63 = 10 × 6 + 3 → AX = 0603h",
+          note: "Place the tens digit 6 in AH and the ones digit 3 in AL."
+        },
+        {
+          label: "(b) Combine first, then divide by 9",
+          visual: "AAD       10 × 5 + 8 = 58 → AX = 003Ah\nDIV BL    58 = 9 × 6 + 4 → AX = 0406h",
+          note: "For DIV by a byte, the low byte is the quotient 6 and the high byte is the remainder 4."
+        }
+      ]
+    },
+    {
+      title: "Borrow from the existing tens digit",
+      prompt: "Start with AH = 02h and AL = ASCII ‘1’. Run SUB AL, '9', then AAS. Give raw AL and AF, final AX and CF, and the decimal result.",
+      steps: [
+        {
+          label: "Save the borrow into bit four",
+          visual: "31h − 39h = F8h (low 8 bits)\n1 < 9 → AF = 1",
+          note: "The low digit 8 looks valid after the subtraction. AF records that the subtraction borrowed."
+        },
+        {
+          label: "Subtract the correction and the ten",
+          visual: "AL: F8h − 06h → F2h → 02h\nAH: 02h − 01h → 01h\nAX = 0102h, CF = 1 → 21 − 9 = 12",
+          note: "AAS reports a borrow from the ones column. The existing tens digit pays for it."
+        }
+      ]
+    },
+    {
+      title: "Which claims survive a trace?",
+      prompt: "Mark each true or false and explain.\n(a) Packed 18h encodes eighteen decimal.\n(b) After AAM splits a product of 8, AH contains 8.\n(c) AAD converts unpacked 49 to 31h in AL.\n(d) AAA can apply the correction when AL’s low nibble is 2.\n(e) A carry after DAA always means ADD already set CF.",
+      steps: [
+        {
+          label: "Trace the values through their formats",
+          visual: "(a) True    Packed [1 | 8] → 18 decimal\n(b) False   8 = 10 × 0 + 8 → AH = 0, AL = 8\n(c) True    49 decimal = 31h",
+          note: "AAM and AAD convert between digits in two bytes and one ordinary numeric value."
+        },
+        {
+          label: "Compare the flags before and after adjustment",
+          visual: "(d) True    A low nibble of 2 still adjusts if AF = 1\n(e) False   Packed 58h + 67h → BFh, incoming CF = 0\n            DAA → 25h, CF = 1",
+          note: "A hardware carry out of the hex byte and a decimal hundreds carry flag arise at different stages."
+        }
+      ]
+    }
+  ]
+};
+
+window.mockControl = {
+  worked: [
+    {
+      n: 8,
+      title: "Short jump length and reach",
+      prompt: "Which describes a short jump? (a) 2 bytes, about ±128 bytes from the next instruction. (b) 3 bytes, about ±32 KiB. (c) 5 bytes, any segment. (d) 2 bytes, about ±32 KiB. Give the exact bounds for the correct choice.",
+      steps: [
+        {
+          label: "Split the instruction into its two bytes",
+          visual: "JMP SHORT:  [ EB ] [ rel8 ]\n             opcode   offset\nLength = 1 + 1 = 2 bytes",
+          note: "rel8 is a signed one-byte displacement."
+        },
+        {
+          label: "Put zero at the next instruction",
+          visual: "   −128 … −1     0     +1 … +127\n                 ↑\n           current IP + 2",
+          note: "Choice (a). The range is next IP − 128 through next IP + 127, inclusive."
+        }
+      ]
+    },
+    {
+      n: 9,
+      title: "Calculate forward and backward displacements",
+      prompt: "(a) A two-byte JMP SHORT is at 0100h and targets 0120h. Find its displacement byte. (b) A two-byte JNZ is at 0230h and targets 01F0h. Give the signed decimal displacement, its hex encoding, and whether it fits.",
+      steps: [
+        {
+          label: "(a) Find the next IP and subtract",
+          visual: "Next IP = 0100h + 2 = 0102h\n0120h − 0102h = +1Eh\nDisplacement byte = 1Eh  |  complete encoding EB 1E",
+          note: "A forward target gives a positive displacement."
+        },
+        {
+          label: "(b) Use the same subtraction for JNZ",
+          visual: "Next IP = 0230h + 2 = 0232h\n01F0h − 0232h = −42h = −66 decimal",
+          note: "−66 is inside the signed 8-bit range of −128 through +127."
+        },
+        {
+          label: "(b) Convert the negative result to a byte",
+          visual: "100h − 42h = BEh\nDisplacement byte = BEh  |  complete encoding 75 BE",
+          note: "Read BEh as −66 when the instruction expects a signed rel8."
+        }
+      ]
+    },
+    {
+      n: 10,
+      title: "Identify JMP forms and aliases",
+      prompt: "In 16-bit real-mode code, give (a) the length and signed reach of direct near JMP, (b) what bytes 4 and 5 of direct far JMP store, (c) what 16-bit register LOOP decrements and when it jumps, (d) the aliases for JE and LOOPNE, and (e) the type and effect of JMP AX.",
+      steps: [
+        {
+          label: "(a–b) Read the JMP fields",
+          visual: "Byte number     1      2       3       4       5\nNear JMP        E9     dispL   dispH\nFar JMP         EA     IPL     IPH     CSL     CSH",
+          note: "Near is three bytes. Its signed rel16 spans −32,768 through +32,767 relative to next IP. Far bytes 4 and 5 contain the destination segment to load into CS, low byte first."
+        },
+        {
+          label: "(c–d) Write the loop test and aliases",
+          visual: "LOOP       CX ← CX − 1; jump if CX ≠ 0\nJE         JZ      (ZF = 1)\nLOOPNE     LOOPNZ  (new CX ≠ 0 and ZF = 0)",
+          note: "Plain LOOP only tests its decremented counter. LOOPNE also tests the existing ZF."
+        },
+        {
+          label: "(e) Read AX as the target",
+          visual: "JMP AX → IP ← AX; CS unchanged\nNear register-indirect JMP",
+          note: "The register supplies the target offset directly."
+        }
+      ]
+    },
+    {
+      n: 11,
+      title: "Predict five branches after CMP",
+      prompt: "After MOV AL,80h, MOV BL,7Fh, and CMP AL,BL, decide independently whether JA, JG, JB, JL, and JNE would jump. Explain the signed and unsigned interpretations.",
+      steps: [
+        {
+          label: "Subtract at byte width",
+          visual: "80h − 7Fh = 01h\nCF=0  (no unsigned borrow)\nZF=0  (result is nonzero)\nSF=0  (top bit is 0)",
+          note: "CMP keeps the flags and leaves AL and BL as they were."
+        },
+        {
+          label: "Check signed overflow separately",
+          visual: "Unsigned: 128 > 127\nSigned:   −128 < 127\nTrue signed result −255 is outside −128…127 → OF=1",
+          note: "The byte result wraps to 01h. Signed jumps use SF together with OF."
+        },
+        {
+          label: "Check each branch against those flags",
+          visual: "JA   yes    CF=0 and ZF=0\nJG   no     requires SF=OF and ZF=0\nJB   no     requires CF=1\nJL   yes    SF≠OF\nJNE  yes    ZF=0",
+          note: "JA and JB describe unsigned ordering. JG and JL describe signed ordering. JNE checks equality at the bit level."
+        }
+      ]
+    },
+    {
+      n: 12,
+      title: "Trace near CALL and RET through memory",
+      prompt: "A three-byte near CALL SUB1 starts at IP=2000h. SUB1 is at 2100h and SP starts at 0100h. Find the relative displacement, the pushed bytes and locations, and SP. Find IP and SP after RET. Explain what changes for a far call.",
+      steps: [
+        {
+          label: "Find the address CALL must save",
+          visual: "Return IP = 2000h + 3 = 2003h\nDisplacement = 2100h − 2003h = 00FDh\nMachine bytes: E8 FD 00",
+          note: "The target is 2100h. The return address points past the call instruction."
+        },
+        {
+          label: "Put the saved word on the stack",
+          visual: "SP = 0100h − 2 = 00FEh\nSS:00FEh → 03h   (low byte)\nSS:00FFh → 20h   (high byte)\nAfter CALL: IP=2100h and SP=00FEh",
+          note: "A near call pushes one word. The lower address contains the lower byte of 2003h."
+        },
+        {
+          label: "Let RET consume the saved word",
+          visual: "RET reads 03 20 → IP=2003h\nSP=00FEh + 2 = 0100h",
+          note: "This return leaves CS unchanged."
+        },
+        {
+          label: "For a direct far CALL, save CS as well",
+          visual: "5-byte direct far CALL at 2000h → return IP=2005h\nPush old CS, then 2005h → SP=00FCh\n00FC:05  00FD:20  00FE:old CS low  00FF:old CS high\nRETF pops IP, then CS → IP=2005h and SP=0100h",
+          note: "The direct far operand supplies destination offset and segment. The saved CS is the caller’s segment."
+        }
+      ]
+    },
+    {
+      n: 13,
+      title: "Write SUMB with a zero-count guard",
+      prompt: "Write a near MASM 6 procedure SUMB. Sum CX unsigned bytes at DS:SI into 16-bit AX with LOOP, return zero when CX=0, and preserve CX and SI with USES. Show the call for DATA1 DB 0FFh,80h,05h,10h,01h and give AX afterward.",
+      steps: [
+        {
+          label: "Assign one register per job",
+          visual: "AX = sum    SI = next byte address    CX = bytes left\nBX = unsigned current byte (BH stays 0)",
+          note: "An unsigned FFh represents 255. Zero-extend each input byte before adding it to the 16-bit accumulator."
+        },
+        {
+          label: "Write the procedure",
+          visual: "SUMB PROC NEAR USES si cx bx\n    xor ax, ax\n    jcxz SumDone\n    xor bx, bx\nSumNext:\n    mov bl, [si]\n    add ax, bx\n    inc si\n    loop SumNext\nSumDone:\n    ret\nSUMB ENDP",
+          note: "JCXZ skips the first memory read when the count is zero. USES restores SI, CX, and the BX scratch register. AX holds the output."
+        },
+        {
+          label: "Set up DS:SI and trace AX",
+          visual: "DATA1 DB 0FFh,80h,05h,10h,01h\n; DS already points at the data segment\nmov si, OFFSET DATA1\nmov cx, LENGTHOF DATA1\ncall SUMB\n\nInput  FF    80    05    10    01\nAX    00FF  017F  0184  0194  0195",
+          note: "AX returns 0195h, or 405 decimal. Each addition uses the low 16 bits of the sum."
+        }
+      ]
+    },
+    {
+      n: 14,
+      title: "Write FINDCR and distinguish its two exits",
+      prompt: "Write a near FINDCR with LOOPNE to find the first carriage return byte 0Dh in the 100-byte BUF. Use .IF/.ELSE/.ENDIF after the loop to return the zero-based index in BX, or FFFFh for a miss. Give both exit conditions and the result for a buffer beginning 'HELLO',0Dh.",
+      steps: [
+        {
+          label: "Make the comparison control LOOPNE",
+          visual: "read byte → advance SI → CMP AL,0Dh → LOOPNE\nLOOPNE subtracts 1 from CX without changing ZF\nExit if ZF=1 (match) or CX=0 (all 100 consumed)",
+          note: "These conditions can happen on the same iteration. A comparison after the loop distinguishes the last-byte match from a miss."
+        },
+        {
+          label: "Write the procedure in 16-bit MASM",
+          visual: "FINDCR PROC NEAR USES ax cx si\n    mov si, OFFSET BUF\n    mov cx, 100\nCrNext:\n    mov al, [si]\n    inc si\n    cmp al, 0Dh\n    loopne CrNext\n    .IF al == 0Dh\n        mov bx, 99\n        sub bx, cx\n    .ELSE\n        mov bx, 0FFFFh\n    .ENDIF\n    ret\nFINDCR ENDP",
+          note: "After k reads, CX=100−k. The successful index is k−1=99−CX. The procedure assumes DS addresses BUF and leaves BX as the output."
+        },
+        {
+          label: "Trace the carriage return after HELLO",
+          visual: "BUF DB 'HELLO',0Dh,94 DUP (?)\n\nIndex          0    1    2    3    4    5\nByte           H    E    L    L    O   0Dh\nCX after      99   98   97   96   95   94\nZF             0    0    0    0    0    1\nBX = 99 − 94 = 5 (0005h)",
+          note: "At the match, LOOPNE falls through because ZF=1 even though CX still holds 94."
+        }
+      ]
+    }
+  ],
+  fresh: [
+    {
+      title: "Pick the kind of jump",
+      prompt: "In 16-bit code, classify JMP SHORT again, JMP NEAR PTR later, JMP FAR PTR nextSegment, and JMP BX. Give the instruction length and say whether CS changes.",
+      steps: [
+        {
+          label: "Count the bytes for each encoding",
+          visual: "SHORT target  EB + rel8           2 bytes\nNEAR target   E9 + rel16          3 bytes\nFAR target    EA + off16 + seg16  5 bytes\nJMP BX        FF E3               2 bytes",
+          note: "A label can be encoded as a relative displacement. JMP BX gets the new IP directly from BX."
+        },
+        {
+          label: "Look for a new segment",
+          visual: "CS unchanged   SHORT, NEAR, JMP BX\nCS loaded      FAR",
+          note: "The direct far operand supplies both IP and CS. The CPU loads the supplied CS even if its value happens to equal the old one."
+        }
+      ]
+    },
+    {
+      title: "Check the short-jump edge",
+      prompt: "A short JMP starts at IP=0600h. Find both endpoints of its reach. Can it reach 0581h? If it can reach 0582h, give the instruction bytes.",
+      steps: [
+        {
+          label: "Take the displacement from the next IP",
+          visual: "0600h + 2 = 0602h\n0602h − 0080h = 0582h\n0602h + 007Fh = 0681h",
+          note: "A signed byte covers −128 through +127. This gives the inclusive address range 0582h through 0681h."
+        },
+        {
+          label: "Check each backward target",
+          visual: "0581h − 0602h = −81h  → outside the range\n0582h − 0602h = −80h  → byte 80h\nJMP SHORT 0582h      → EB 80",
+          note: "80h is the 8-bit two’s-complement encoding for −128."
+        }
+      ]
+    },
+    {
+      title: "Read a negative displacement",
+      prompt: "In 16-bit code, CS:IP is 4000h:2250h and the bytes are E9 A9 FF. Find the new CS:IP. Then find it if the instruction were JMP BX with BX=10B0h.",
+      steps: [
+        {
+          label: "Decode the E9 operand",
+          visual: "E9 A9 FF → near relative JMP, length 3\nA9 FF → FFA9h → −0057h",
+          note: "Read the low byte first. FFA9h stands for a negative 16-bit number because its highest bit is 1."
+        },
+        {
+          label: "Add for relative, copy for register indirect",
+          visual: "next IP = 2253h\n2253h − 0057h = 21FCh → 4000h:21FCh\nJMP BX copies 10B0h   → 4000h:10B0h",
+          note: "JMP BX uses the register as a destination offset within the current code segment."
+        }
+      ]
+    },
+    {
+      title: "Trace CMP under both number systems",
+      prompt: "AL=B0h and BL=50h. After CMP AL,BL, find CF, ZF, SF, and OF. Which of JA or JB runs for an unsigned comparison? Which of JG or JL runs for a signed comparison?",
+      steps: [
+        {
+          label: "Find the flags from the subtraction",
+          visual: "B0h − 50h = 60h\nUnsigned 176 − 80 = 96           CF=0, ZF=0, SF=0\nSigned   −80 − 80 = −160         OF=1 (below −128)",
+          note: "The stored-width result has a clear sign bit. Signed overflow explains why the mathematical signed result had the opposite sign."
+        },
+        {
+          label: "Read the branch conditions",
+          visual: "Unsigned 176 > 80 → JA  (CF=0 and ZF=0)\nSigned   −80 < 80 → JL  (SF≠OF)",
+          note: "Use CF for unsigned ordering and compare SF to OF for signed ordering."
+        }
+      ]
+    },
+    {
+      title: "Lay out a far-call stack",
+      prompt: "A direct intersegment CALL at CS:IP=52A0h:0880h targets 91F0h:1234h in 16-bit real mode. Start with SP=2100h. Write the instruction bytes, then the stack bytes from its new top through 20FFh. Give CS:IP and SP after RETF.",
+      steps: [
+        {
+          label: "Write the five-byte call",
+          visual: "9A | 34 12 | F0 91\nop    offset   segment\nReturn IP = 0880h + 5 = 0885h",
+          note: "The target offset and segment are each stored low byte first."
+        },
+        {
+          label: "Push the old CS, then the next IP",
+          visual: "Address   20FCh  20FDh  20FEh  20FFh\nByte         85     08     A0     52\n            └── IP ──┘    └── CS ──┘\nSP = 20FCh",
+          note: "Each 16-bit push moves SP down by two. The final top word is the return IP."
+        },
+        {
+          label: "Undo the pushes in reverse order",
+          visual: "RETF → pop IP 0885h → pop CS 52A0h\nCS:IP = 52A0h:0885h    SP = 2100h",
+          note: "This example has no arguments to remove on return."
+        }
+      ]
+    },
+    {
+      title: "Write a counted factorial procedure",
+      prompt: "Write a 16-bit MASM procedure that takes unsigned n in CX (0–8), returns n! in AX, preserves CX, and uses LOOP. What happens for n=4? For n=0?",
+      steps: [
+        {
+          label: "Start with the identity for multiplication",
+          visual: "4! = 1 × 4 × 3 × 2 × 1\n0! = 1\nCX = next factor    AX = product so far",
+          note: "Initialize AX to 1. Guard zero before entering a loop whose decrement is at the bottom."
+        },
+        {
+          label: "Write the loop and save the input register",
+          visual: "Factorial PROC NEAR USES cx dx\n    mov ax, 1\n    jcxz FactDone\nFactNext:\n    mul cx\n    loop FactNext\nFactDone:\n    ret\nFactorial ENDP",
+          note: "MUL CX writes the unsigned product to DX:AX. Through 8!, each product is at most 40,320, so AX holds the full result. LOOP decrements CX and USES restores CX and DX on return."
+        },
+        {
+          label: "Trace the two cases",
+          visual: "n=4: AX 1 → 4 → 12 → 24 → 24; return 24\nn=0: JCXZ goes to FactDone; return 1",
+          note: "Leave AX out of USES so the caller receives the result."
+        }
+      ]
+    },
+    {
+      title: "Search safely and detect a last-byte match",
+      prompt: "Write a 16-bit MASM PROC that searches the CX-byte array at DS:SI for the byte in AL using LOOPNE and .IF/.ELSE. Return the first zero-based index in DI or FFFFh. Preserve CX and SI. Trace a search for 05h in [19h, 2Ah, 05h].",
+      steps: [
+        {
+          label: "Assign count, index, key, and scratch",
+          visual: "CX = remaining count    DI = index\nSI = next byte offset   AL = key\nBL = current byte",
+          note: "Guard zero elements before loading a byte. After each load advance SI and DI, then compare immediately before LOOPNE."
+        },
+        {
+          label: "Use the final comparison to choose the result",
+          visual: "FindByte PROC NEAR USES bx cx si\n    xor di, di\n    jcxz EmptyArray\nScanByte:\n    mov bl, [si]\n    inc si\n    inc di\n    cmp bl, al\n    loopne ScanByte\n    .IF bl == al\n        dec di\n    .ELSE\n        mov di, 0FFFFh\n    .ENDIF\n    ret\nEmptyArray:\n    mov di, 0FFFFh\n    ret\nFindByte ENDP",
+          note: "USES restores BX, CX, and SI. A match returns the current index by undoing the advance of DI."
+        },
+        {
+          label: "Follow both facts when the loop ends",
+          visual: "Read byte   ZF   CX after LOOPNE    Action\n19h         0          2           continue\n2Ah         0          1           continue\n05h         1          0           return DI=2",
+          note: "On the final iteration CX is zero and the item matches. Checking equality after LOOPNE handles that case."
+        }
+      ]
+    }
+  ]
+};
+
+window.mockHardware = {
+  worked: [
+    {
+      n: 15,
+      title: "8086 vs. 8088",
+      prompt: "Which listed difference between the 8086 and 8088 is correct?\n\nA. The 8086 has 20 address bits and the 8088 has 16.\nB. The 8086 has a 16-bit data bus and the 8088 has an 8-bit data bus.\nC. Only the 8086 supports maximum mode.\nD. The 8088 needs a 3.3 V supply.",
+      steps: [
+        {
+          label: "Compare the external buses",
+          visual: "                Address bus     Data bus\n8086              20 bits        16 bits\n8088              20 bits         8 bits",
+          note: "The address tells the system where to look. The data bus width tells you how many bits can travel together in one transfer."
+        },
+        {
+          label: "Select B",
+          visual: "A ✗  Both have 20 address bits.\nB ✓  External data width is 16 vs. 8 bits.\nC ✗  Both support maximum mode.\nD ✗  Both use a nominal +5 V supply.",
+          note: "Both can address 2²⁰ bytes. The narrower 8088 bus does not reduce that address space."
+        }
+      ]
+    },
+    {
+      n: 16,
+      title: "Clock generator and bus cycles",
+      prompt: "A. For an 8284A with a 15 MHz crystal, find CLK, PCLK, OSC and the duration of one T state.\nB. Find the duration of one bus cycle with zero wait states and with two wait states.\nC. Repeat A and the zero-wait calculation for a 24 MHz crystal.",
+      steps: [
+        {
+          label: "A · Divide the crystal frequency",
+          visual: "15 MHz ────────────→ OSC  = 15 MHz\n       └─ ÷3 ──────→ CLK  =  5 MHz\n              └─ ÷2 → PCLK =  2.5 MHz\nT = 1,000 ns / 5 = 200 ns",
+          note: "Calculate the processor's period from CLK. The crystal and the OSC output have the same frequency."
+        },
+        {
+          label: "B · Count the T states",
+          visual: "0 waits:  T1 → T2 →           T3 → T4 = 4T =   800 ns\n2 waits:  T1 → T2 → Tw → Tw → T3 → T4 = 6T = 1,200 ns",
+          note: "Each inserted wait contributes one more 200 ns clock period."
+        },
+        {
+          label: "C · Repeat at 24 MHz",
+          visual: "OSC = 24 MHz        CLK = 24/3 = 8 MHz\nPCLK = 8/2 = 4 MHz  T   = 1,000/8 = 125 ns\nZero-wait cycle = 4 × 125 ns = 500 ns",
+          note: "Multiply by four only when the question asks for a full zero-wait bus cycle."
+        }
+      ]
+    },
+    {
+      n: 17,
+      title: "Memory timing and READY",
+      prompt: "An 8088 runs at 5 MHz, with TCLAV = 110 ns and TDVCL = 30 ns.\n\nA. Derive the maximum memory access time with no waits.\nB. For memory rated at 250 ns, 450 ns, 600 ns and 750 ns, give the minimum number of wait states for each.",
+      steps: [
+        {
+          label: "A · Work from the read deadline",
+          visual: "T = 1,000/5 = 200 ns\nstart T1                                      end T3\n   |-- 110 ns --|====== memory ======|-- 30 ns --|\n   |<------------------ 3T ------------------->|\nBudget = 3(200) − 110 − 30 = 460 ns",
+          note: "TCLAV is the delay before the address becomes valid. TDVCL is how early the CPU needs the read data before sampling."
+        },
+        {
+          label: "B · Add 200 ns per wait",
+          visual: "Minimum waits       0       1       2\nAccess-time budget  460 ns  660 ns  860 ns",
+          note: "READY low at the end of T2 inserts a wait. Use the first budget that is at least the memory's access time."
+        },
+        {
+          label: "B · Check each device",
+          visual: "250 ns ≤ 460 ns          → 0 waits\n450 ns ≤ 460 ns          → 0 waits\n460 ns < 600 ns ≤ 660 ns → 1 wait\n660 ns < 750 ns ≤ 860 ns → 2 waits",
+          note: "An exact fit meets the timing requirement in this calculation."
+        }
+      ]
+    },
+    {
+      n: 18,
+      title: "Match pins to their functions",
+      prompt: "Match each pin to one use.\n\n1. ALE   2. READY   3. TEST   4. NMI\n5. MN/MX#   6. BHE#   7. DT/R   8. HOLD\n\nA. Checked by WAIT.\nB. Selects minimum or maximum mode.\nC. Requests DMA access to the bus.\nD. Indicates that the AD lines carry an address.\nE. Enables D15–D8 on the 8086.\nF. Signals a vector 2 interrupt regardless of IF.\nG. Inserts wait states when low.\nH. Sets the direction of external data buffers.",
+      steps: [
+        {
+          label: "Match the signals that manage the bus",
+          visual: "1 ALE    → D   AD pins carry the address for the latch.\n2 READY  → G   Low at the sample inserts a wait.\n6 BHE#   → E   Low enables the upper data byte.\n7 DT/R   → H   Selects transmit or receive.\n8 HOLD   → C   Requests the bus for DMA.",
+          note: "The CPU responds to a granted HOLD with HLDA and releases control of the buses."
+        },
+        {
+          label: "Match the remaining control pins",
+          visual: "3 TEST   → A   WAIT checks it.\n4 NMI    → F   Vector 2, independent of IF.\n5 MN/MX# → B   High = minimum, low = maximum.",
+          note: "The # in these pin names indicates active low. BHE# and maximum-mode selection are asserted at logic 0."
+        }
+      ]
+    },
+    {
+      n: 19,
+      title: "Demultiplexing and buffering",
+      prompt: "A. Why do shared address/data pins need to be demultiplexed? Which signal and chips do that?\nB. List the latches and buffers for Brey's fully buffered 8088 and 8086 designs. Why are the counts different?\nC. When do you need buffering, and what is the timing cost?",
+      steps: [
+        {
+          label: "A · Keep the address after T1",
+          visual: "CPU AD pins:   [ address in T1 ] → [ data later ]\nALE:           [     high      ] ↘ [ low        ]\n74LS373 out:   [    address    ] → [ held address ]",
+          note: "Memory must keep seeing a valid address when the CPU reuses those pins for data. ALE lets the transparent latch follow the address in T1. When ALE falls, the latch holds it."
+        },
+        {
+          label: "B · Read the chip counts by job",
+          visual: "                          8088   8086\n74LS373 address latch       2      3\n74LS244 one-way buffer      2      1\n74LS245 two-way data        1      2",
+          note: "The 8086 multiplexes eight additional address/data lines, so it adds a latch and a transceiver. Those address bits are now driven by the latch, so they no longer need the 8088 design's separate 74LS244."
+        },
+        {
+          label: "C · Check fan-out and delay",
+          visual: "More loads than the CPU can drive → add buffers\nMore stages in the signal path   → propagation delay",
+          note: "Brey recommends buffering beyond 10 loads per output and gives lower limits for some logic families. Compare the load with the relevant fan-out rating. The added delay eats into the timing budget."
+        }
+      ]
+    },
+    {
+      n: 20,
+      title: "8087 coprocessor and reset",
+      prompt: "An 8086 design includes an 8087 coprocessor. Choose the mode and say how to select it. Name two maximum-mode pins the design uses. Give one reason minimum mode is cheaper. On power-on reset, where does execution begin and what happens to IF?",
+      steps: [
+        {
+          label: "Select maximum mode and find its pins",
+          visual: "MN/MX# → ground (logic 0) → maximum mode\n8086 QS1 and QS0 ─────────→ 8087 queue status\n8086 S2:S1:S0 ────────────→ 8288 bus controller",
+          note: "QS1 and QS0 are two valid pin examples. They tell the 8087 about the CPU's instruction queue."
+        },
+        {
+          label: "Identify the extra hardware",
+          visual: "Minimum mode:  CPU → bus control\nMaximum mode:  CPU → 8288 → bus control",
+          note: "In minimum mode the CPU provides the control signals directly, so a design can omit the 8288."
+        },
+        {
+          label: "Convert the reset address",
+          visual: "CS:IP = FFFF:0000\nPhysical = FFFFh × 10h + 0000h = FFFF0h\nIF = 0 → maskable INTR is disabled",
+          note: "The first instruction fetch is from physical address FFFF0h."
+        }
+      ]
+    }
+  ],
+  fresh: [
+    {
+      title: "Identify the processor from a bus capture",
+      prompt: "A logic analyzer shows the processor using multiplexed pins AD15–AD8 and a BHE# output.\n\nA. Is this an 8086 or 8088? How many address bits does it have?\nB. What appears on AD15–AD8 while ALE is high? What can those same pins carry later?\nC. Which two logical levels of BHE# enable and disable the upper byte?",
+      steps: [
+        {
+          label: "A · Use the upper data byte as the clue",
+          visual: "AD15–AD8 + BHE# → 8086\nAddress bus: 20 bits. External data bus: 16 bits.",
+          note: "The 8088 has the same 20-bit address width and only eight multiplexed address/data lines."
+        },
+        {
+          label: "B–C · Trace the two roles of the pins",
+          visual: "ALE high in T1       AD15–AD8 = A15–A8\nData phase later    AD15–AD8 = D15–D8 when used\nBHE# = 0            upper byte enabled\nBHE# = 1            upper byte not enabled",
+          note: "An address latch holds A15–A8 after the pins switch to their data role."
+        }
+      ]
+    },
+    {
+      title: "Work backward from a PCLK measurement",
+      prompt: "On an 8284A system, PCLK measures 3 MHz and a complete transaction measures 1.00 μs. Find CLK, the crystal frequency, OSC, the duration of one T state, and the number of waits in the transaction.",
+      steps: [
+        {
+          label: "Recover the source clocks",
+          visual: "PCLK = 3 MHz → ×2 → CLK = 6 MHz\nCLK  = 6 MHz → ×3 → crystal = OSC = 18 MHz\nT = 1,000/6 ns = 500/3 ns",
+          note: "The measured clock is the peripheral clock, so reverse the two divider stages."
+        },
+        {
+          label: "Subtract the four normal states",
+          visual: "1.00 μs = 1,000 ns\n1,000 ÷ (500/3) = 6 total states\n6 − 4 = 2 wait states",
+          note: "Keep the exact period until dividing. Rounding it first can make the number of states look slightly off."
+        }
+      ]
+    },
+    {
+      title: "Choose waits on a timing boundary",
+      prompt: "A 5 MHz 8086 has TCLAV = 100 ns and TDVCL = 25 ns. Find the minimum wait states for each memory speed: 475 ns, 675 ns, and 676 ns. What is the full bus-cycle duration for the slowest memory at that wait setting?",
+      steps: [
+        {
+          label: "Find the zero-wait memory budget",
+          visual: "T = 1,000/5 = 200 ns\n3T − 100 − 25 = 475 ns",
+          note: "The memory read window ends at the sampling deadline near the end of T3."
+        },
+        {
+          label: "Test equality and one nanosecond over",
+          visual: "0 waits → 475 ns  → 475 ns memory needs 0\n1 wait  → 675 ns  → 675 ns memory needs 1\n2 waits → 875 ns  → 676 ns memory needs 2",
+          note: "A memory access time can equal the available budget. Even a one-nanosecond overrun requires another wait in this example."
+        },
+        {
+          label: "Find the full transaction duration",
+          visual: "T1 → T2 → Tw → Tw → T3 → T4\n(4 + 2) × 200 ns = 1,200 ns",
+          note: "The full cycle includes T4. The memory budget counts only up to the read deadline and subtracts setup and address delays."
+        }
+      ]
+    },
+    {
+      title: "Read the strobe and find the lost address",
+      prompt: "A minimum-mode 8088 probes a memory chip. On one cycle RD# goes low in T2. On a later cycle WR# goes low in T2.\n\nA. Who drives the data bus in each transfer?\nB. During T1 you see the right address on AD7–AD0, but the memory's address changes when those pins start carrying data. Which part of the circuit should hold the address, and which signal controls it?",
+      steps: [
+        {
+          label: "A · Follow the direction in each transfer",
+          visual: "RD# low:   memory ──data──▶ CPU\nWR# low:   CPU ─────data──▶ memory",
+          note: "The CPU asserts the command in both cases. During a read the selected memory drives the data. During a write the CPU supplies it."
+        },
+        {
+          label: "B · Follow the latch through T1",
+          visual: "AD7–AD0 in T1 → 74LS373 → stable address at memory\n                  ↑\n             ALE falls",
+          note: "Check the address latch and the ALE path. The latch should retain the T1 address across the data phase."
+        }
+      ]
+    },
+    {
+      title: "Predict what READY and two interrupt pins do",
+      prompt: "An 8086 has IF cleared. A device holds INTR high and a separate device sends an NMI edge. Which interrupt input can be recognized, and what vector does it use? On an unrelated memory cycle READY samples low at the end of T2, low in the first wait state, and high in the next wait state. Write the resulting state sequence.",
+      steps: [
+        {
+          label: "Compare the interrupt inputs",
+          visual: "IF = 0 + INTR high → maskable request disabled\nIF = 0 + NMI edge  → NMI can be accepted, vector 2",
+          note: "NMI is independent of IF. INTR is subject to IF."
+        },
+        {
+          label: "Insert two waits before T3",
+          visual: "T1 → T2(low) → Tw(low) → Tw(high) → T3 → T4",
+          note: "READY low at the end of T2 starts the first wait. The next low sample keeps the cycle waiting. The high sample allows T3 to follow."
+        }
+      ]
+    },
+    {
+      title: "Diagnose a coprocessor board",
+      prompt: "An 8086 board with an 8087 has its mode pin tied high. The design expects the 8288 to create bus strobes and the 8087 to receive the queue status. What pin-level change selects the correct mode? Which signals feed the 8288 and which feed the 8087? Why could a simpler board without the coprocessor use fewer chips?",
+      steps: [
+        {
+          label: "Select the mode that exports status",
+          visual: "MN/MX# high → minimum mode\nMN/MX# low  → maximum mode\nMove the mode pin from +5 V to ground.",
+          note: "The coprocessor design needs the maximum-mode signal assignments."
+        },
+        {
+          label: "Route the two kinds of status",
+          visual: "S2:S1:S0  → 8288 → bus command strobes\nQS1:QS0   → 8087 → instruction queue status",
+          note: "A standalone CPU in minimum mode can supply the bus control signals itself, allowing the 8288 to be omitted."
+        }
+      ]
+    }
+  ]
+};
+
+window.decimalScenes = {
+  unpacked: {
+    0: {
+      title: "Build AX from two bytes",
+      tracks: [
+        { label: "ASCII byte for ‘7’", style: "registers", tone: "lavender", cells: [
+          { id: "hi", label: "High nibble", value: "—" },
+          { id: "lo", label: "Low nibble", value: "—" }
+        ] },
+        { label: "CPU register", style: "registers", tone: "cyan", cells: [
+          { id: "ah", label: "AH", value: "—" },
+          { id: "al", label: "AL", value: "—" },
+          { id: "ax", label: "AX", value: "—", tone: "lime" }
+        ] }
+      ],
+      frames: [
+        { action: "Read 37h", say: "ASCII is a lookup table for characters. The character ‘7’ is stored as the number 37h. The h means we’re writing it in hex.", values: { hi: "3", lo: "7" }, active: ["hi", "lo"] },
+        { action: "Show the bits", say: "Each hex digit is four bits. The right four bits contain the numeric digit 7.", values: { hi: "0011", lo: "0111" }, active: ["lo"] },
+        { action: "Load AX", say: "AH holds the left byte and AL holds the right byte. Together they read 0037h.", values: { ah: "00h", al: "37h", ax: "0037h" }, active: ["al", "ax"], transfer: ["lo", "al"] }
+      ]
+    },
+    1: {
+      title: "Watch ‘7’ + ‘8’ move through AX",
+      tracks: [
+        { label: "AX bytes", style: "registers", tone: "cyan", cells: [
+          { id: "ah", label: "AH", value: "00h" },
+          { id: "al", label: "AL", value: "37h" }
+        ] },
+        { label: "CPU flags", style: "registers", tone: "lavender", cells: [
+          { id: "af", label: "AF", value: "—" },
+          { id: "cf", label: "CF", value: "—" }
+        ] },
+        { label: "Ones correction", style: "flow", tone: "lime", cells: [
+          { id: "low", label: "Low nibble", value: "—" },
+          { id: "plus", label: "Add 6", value: "—" },
+          { id: "keep", label: "Keep low 4 bits", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with 0037h", say: "AL holds ASCII ‘7’. AH starts at zero so it can count a decimal carry.", active: ["ah", "al"] },
+        { action: "ADD AL, 38h", say: "37h + 38h = 6Fh. The low sum 7 + 8 fits in four bits, so AF, the flag for a carry out of those bits, is 0.", values: { al: "6Fh", af: "0", cf: "0", low: "F" }, active: ["al", "af", "low"] },
+        { action: "AAA checks F", say: "F is 15 decimal. It fits in hex but exceeds the largest decimal digit, 9.", active: ["low"] },
+        { action: "Add 6, then keep 5", say: "0Fh + 06h = 15h. Keeping the right hex digit drops 16 decimal. The net change is 6 − 16 = −10.", values: { plus: "15h", keep: "5" }, active: ["plus", "keep"] },
+        { action: "Write 01:05", say: "AAA puts the carry in AH, the ones digit in AL, and sets AF and CF.", values: { ah: "01h", al: "05h", af: "1", cf: "1" }, active: ["ah", "al", "af", "cf"], transfer: ["keep", "al"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "AF is 0. Will AAA still apply the correction?",
+        options: ["Yes, because F exceeds 9", "No, because CF is 0", "No, because AF is 0"],
+        correct: 0,
+        why: "AAA checks the low nibble and AF. Either F > 9 or AF = 1 is enough."
+      }
+    },
+    3: {
+      title: "Borrow one ten with AAS",
+      tracks: [
+        { label: "AX bytes", style: "registers", tone: "cyan", cells: [
+          { id: "ah", label: "AH", value: "01h" },
+          { id: "al", label: "AL", value: "32h" }
+        ] },
+        { label: "CPU flags", style: "registers", tone: "lavender", cells: [
+          { id: "af", label: "AF", value: "—" },
+          { id: "cf", label: "CF", value: "—" }
+        ] },
+        { label: "Decimal columns", style: "registers", tone: "lime", cells: [
+          { id: "ten", label: "Tens", value: "1" },
+          { id: "one", label: "Ones", value: "2 − 7" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with one ten and two ones", say: "AH holds one ten. AL holds the ASCII code 32h for ‘2’.", active: ["ah", "al"] },
+        { action: "SUB AL, 37h", say: "The low digit 2 needs a borrow to subtract 7. SUB records that borrow in AF.", values: { al: "FBh", af: "1", cf: "1" }, active: ["al", "af"] },
+        { action: "AAS takes one ten", say: "That ten is spent in the ones column. AAS also subtracts 6 from FBh and keeps its low nibble.", values: { ten: "1 − 1", one: "12 − 7" }, active: ["ten", "one"] },
+        { action: "Write 00:05", say: "AH falls from 1 to 0. AL holds 5. AF and CF are set because AAS used the borrow.", values: { ah: "00h", al: "05h", ten: "0", one: "5" }, active: ["ah", "al", "one"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "AH starts with one ten. What will AH hold once AAS uses it?",
+        options: ["01h", "FFh", "00h"],
+        correct: 2,
+        why: "AAS decrements AH on a borrow. Here 01h − 1 = 00h."
+      }
+    }
+  },
+  packed: {
+    1: {
+      title: "Correct packed 69 + 58 with DAA",
+      tracks: [
+        { label: "Input to DAA", style: "registers", tone: "lavender", cells: [
+          { id: "raw", label: "Original AL", value: "—" },
+          { id: "af", label: "Incoming AF", value: "—" },
+          { id: "cf", label: "Incoming CF", value: "—" }
+        ] },
+        { label: "Scratch calculation", style: "flow", tone: "cyan", cells: [
+          { id: "start", label: "ADD", value: "69h + 58h" },
+          { id: "ones", label: "After +06h", value: "—" },
+          { id: "high", label: "After +60h", value: "—" }
+        ] },
+        { label: "Result after DAA", style: "registers", tone: "lime", cells: [
+          { id: "carry", label: "Hundreds in CF", value: "—" },
+          { id: "result", label: "Packed AL", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Load packed inputs", say: "The first nibble is the tens digit. The second is the ones digit.", active: ["start"] },
+        { action: "ADD → C1h", say: "9 + 8 pushes past the nibble’s 16-value boundary. AF is set even though the new low digit is 1.", values: { raw: "C1h", af: "1", cf: "0", start: "C1h" }, active: ["raw", "af", "start"] },
+        { action: "Correct the ones", say: "Incoming AF is 1, so DAA adds 06h. C1h becomes C7h.", values: { ones: "C7h" }, active: ["af", "ones"] },
+        { action: "Correct the hundreds", say: "The original C1h exceeds 99h, so add 60h to C7h. The scratch result is 127h.", values: { high: "127h" }, active: ["raw", "ones", "high"] },
+        { action: "Read 1 | 2 | 7", say: "AL can hold only 27h. DAA sets CF for the extra hundred, so the decimal result is 127.", values: { carry: "1", result: "27h" }, active: ["carry", "result"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "The low nibble of C1h is 1. What tells DAA to add 06h anyway?",
+        options: ["The CF from ADD", "The AF from ADD", "The tens digit of 58h"],
+        correct: 1,
+        why: "AF caught the low-nibble carry. CF tracks a carry across the full byte."
+      }
+    },
+    3: {
+      title: "Use CF to read packed 28 − 43",
+      tracks: [
+        { label: "Input to DAS", style: "registers", tone: "lavender", cells: [
+          { id: "raw", label: "Original AL", value: "—" },
+          { id: "af", label: "Incoming AF", value: "—" },
+          { id: "cf", label: "Incoming CF", value: "—" }
+        ] },
+        { label: "DAS and the decimal result", style: "flow", tone: "lime", cells: [
+          { id: "low", label: "Ones check", value: "—" },
+          { id: "high", label: "High check", value: "—" },
+          { id: "res", label: "Read with CF", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Compare 28h and 43h", say: "The ones column can subtract 8 − 3. The whole packed byte needs a borrow.", active: ["af", "cf"] },
+        { action: "SUB → E5h", say: "The byte wraps to E5h. AF is clear and CF is set.", values: { raw: "E5h", af: "0", cf: "1" }, active: ["raw", "af", "cf"] },
+        { action: "Check the ones", say: "The low nibble is 5 and AF is clear. DAS skips the 06h correction.", values: { low: "Skip −06h" }, active: ["af", "low"] },
+        { action: "Check the original AL and CF", say: "CF is 1, so DAS subtracts 60h from E5h. AL becomes 85h and CF stays set.", values: { high: "85h" }, active: ["cf", "high"] },
+        { action: "Read 85 − 100", say: "Combine packed 85 with the borrow of one hundred. The result is −15.", values: { res: "−15" }, active: ["high", "res"] }
+      ],
+      predict: {
+        at: 2,
+        prompt: "After skipping the ones correction, what must DAS do next?",
+        options: ["Stop and return E5h", "Subtract 60h because the original CF is 1", "Subtract 06h because CF is 1"],
+        correct: 1,
+        why: "The high correction uses the original AL and CF. CF = 1 triggers −60h."
+      }
+    }
+  },
+  muldiv: {
+    0: {
+      title: "Split 56 into 5 tens and 6 ones",
+      tracks: [
+        { label: "CPU registers", style: "registers", tone: "cyan", cells: [
+          { id: "ah", label: "AH", value: "—" },
+          { id: "al", label: "AL", value: "07h" },
+          { id: "bl", label: "BL", value: "08h" },
+          { id: "ax", label: "AX", value: "—" }
+        ] },
+        { label: "AAM’s division by ten", style: "flow", tone: "lime", cells: [
+          { id: "product", label: "Product in decimal", value: "—" },
+          { id: "q", label: "Quotient → AH", value: "—" },
+          { id: "r", label: "Remainder → AL", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Load 7 and 8", say: "AL holds 7 and BL holds 8. Each input is already a numeric digit.", active: ["al", "bl"] },
+        { action: "MUL BL", say: "MUL puts ordinary numeric 56 in AX. In hex, that is 0038h.", values: { ah: "00h", al: "38h", ax: "0038h", product: "56" }, active: ["ax", "product"] },
+        { action: "Divide by 10 inside AAM", say: "56 = 10 × 5 + 6. Splitting by ten gets the two decimal digits.", values: { q: "5", r: "6" }, active: ["product", "q", "r"] },
+        { action: "Store AH = 5 and AL = 6", say: "AAM saves the tens in AH and the ones in AL. AX now holds two separate digits.", values: { ah: "05h", al: "06h", ax: "0506h" }, active: ["ah", "al", "ax"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "Which digit will AAM put in AH?",
+        options: ["6, from the remainder", "3, the first hex digit of 38h", "5, from the quotient"],
+        correct: 2,
+        why: "AAM divides decimal 56 by 10. The quotient 5 goes in AH."
+      }
+    },
+    1: {
+      title: "Combine 4 and 7, then divide 47 by 6",
+      tracks: [
+        { label: "CPU registers", style: "registers", tone: "cyan", cells: [
+          { id: "ah", label: "AH", value: "04h" },
+          { id: "al", label: "AL", value: "07h" },
+          { id: "ax", label: "AX", value: "0407h" },
+          { id: "bl", label: "BL", value: "06h" }
+        ] },
+        { label: "Decimal arithmetic", style: "flow", tone: "lime", cells: [
+          { id: "aad", label: "AAD builds", value: "—" },
+          { id: "q", label: "Quotient → AL", value: "—" },
+          { id: "r", label: "Remainder → AH", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with unpacked 47", say: "AH contains the tens digit 4. AL contains the ones digit 7.", active: ["ah", "al"] },
+        { action: "AAD builds 47", say: "AAD computes 10 × 4 + 7 and clears AH. AX is now 002Fh, the numeric value 47.", values: { ah: "00h", al: "2Fh", ax: "002Fh", aad: "47" }, active: ["ah", "al", "ax", "aad"] },
+        { action: "DIV BL", say: "DIV reads AX and divides by BL. Six fits in 47 seven times, with five left over.", values: { q: "7", r: "5" }, active: ["bl", "q", "r"] },
+        { action: "Write the quotient and remainder", say: "Byte DIV puts the quotient 7 in AL and the remainder 5 in AH.", values: { ah: "05h", al: "07h", ax: "0507h" }, active: ["ah", "al", "ax"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "This is DIV by a byte. Where will the remainder go?",
+        options: ["AL", "AH", "BL"],
+        correct: 1,
+        why: "For DIV r/m8, AL receives the quotient and AH receives the remainder."
+      }
+    }
+  }
+};
+
+window.controlScenes = {
+  jmp: {
+    0: {
+      title: "Trace a backward short jump",
+      tracks: [
+        { label: "Code addresses", style: "timeline", tone: "cyan", cells: [
+          { id: "target", label: "Target", value: "0110h" },
+          { id: "start", label: "Start / EB opcode", value: "0120h" },
+          { id: "byteAddress", label: "Operand byte at", value: "0121h" },
+          { id: "next", label: "Next IP", value: "?", tone: "lime" }
+        ] },
+        { label: "Displacement", style: "registers", tone: "lavender", cells: [
+          { id: "distance", label: "Signed distance", value: "?" },
+          { id: "encoded", label: "Encoded byte", value: "?" },
+          { id: "result", label: "IP after JMP", value: "?", tone: "lime" }
+        ] }
+      ],
+      frames: [
+        { action: "Read the opcode", say: "Think of IP as a bookmark in the code. The CPU reads the JMP opcode at 0120h and its distance byte at 0121h.", active: ["start", "byteAddress"] },
+        { action: "Mark the next IP", say: "Reading two bytes advances the bookmark to 0122h. The CPU applies the jump’s distance from that point.", values: { next: "0122h" }, active: ["next"] },
+        { action: "Subtract from the target", say: "0110h − 0122h is −12h. The negative sign tells the CPU to move backward.", values: { distance: "−12h" }, active: ["target", "next", "distance"] },
+        { action: "Encode the distance", say: "−12h fits in a signed byte. In 8-bit two’s complement, 100h − 12h gives EEh.", values: { encoded: "EEh" }, active: ["byteAddress", "encoded"] },
+        { action: "Take the jump", say: "At execution, EB EE adds −12h to 0122h and puts 0110h into IP.", values: { result: "0110h" }, active: ["distance", "target", "result"], transfer: ["next", "target"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "What displacement takes IP to 0110h?",
+        options: ["−10h", "−12h", "+12h"],
+        correct: 1,
+        why: "Measure backward from the following instruction at 0122h. 0110h − 0122h = −12h."
+      }
+    }
+  },
+  jcc: {
+    0: {
+      title: "One subtraction, two orderings",
+      tracks: [
+        { label: "Byte operands", style: "registers", tone: "cyan", cells: [
+          { id: "al", label: "AL", value: "7Fh" },
+          { id: "bl", label: "BL", value: "FFh" },
+          { id: "sub", label: "Temporary result", value: "?", tone: "lavender" }
+        ] },
+        { label: "Flags from CMP", style: "registers", tone: "lavender", cells: [
+          { id: "cf", label: "CF · borrow", value: "?" },
+          { id: "zf", label: "ZF · zero", value: "?" },
+          { id: "sf", label: "SF · sign bit", value: "?" },
+          { id: "of", label: "OF · overflow", value: "?" }
+        ] },
+        { label: "Branch decisions", style: "registers", tone: "lime", cells: [
+          { id: "unsigned", label: "Unsigned", value: "?" },
+          { id: "signed", label: "Signed", value: "?" }
+        ] }
+      ],
+      frames: [
+        { action: "Load AL and BL", say: "The byte patterns stay 7Fh and FFh. The jump instruction will choose how to interpret them.", active: ["al", "bl"] },
+        { action: "CMP AL, BL", say: "7Fh minus FFh gives 80h at byte width. Its sign bit is 1 and the result is nonzero. AL and BL keep their original values.", values: { sub: "80h", zf: "0", sf: "1" }, active: ["sub", "zf", "sf"] },
+        { action: "Find borrow and overflow", say: "Unsigned 127 minus 255 needs a borrow. Signed 127 minus −1 gives 128, too large for a signed byte. Both CF and OF are set.", values: { cf: "1", of: "1" }, active: ["cf", "of"] },
+        { action: "Test the branches", say: "JB sees CF=1. JG sees SF=OF and ZF=0. Both can be true when tested separately against the same flags.", values: { unsigned: "127 < 255 → JB", signed: "127 > −1 → JG" }, active: ["cf", "zf", "sf", "of", "unsigned", "signed"] }
+      ],
+      predict: {
+        at: 2,
+        prompt: "Which branches would be taken if tested separately?",
+        options: ["JB and JL", "JB and JG", "JA and JG"],
+        correct: 1,
+        why: "CF=1 means unsigned below. SF and OF both equal 1, so the signed ordering is greater when ZF=0."
+      }
+    }
+  },
+  call: {
+    0: {
+      title: "Watch a near CALL write the stack",
+      tracks: [
+        { label: "16-bit state", style: "registers", tone: "cyan", cells: [
+          { id: "cs", label: "CS", value: "3456h" },
+          { id: "ip", label: "IP", value: "0100h" },
+          { id: "sp", label: "SP", value: "8000h", tone: "lime" },
+          { id: "target", label: "Call target", value: "0150h" },
+          { id: "return", label: "Return IP", value: "?", tone: "lavender" }
+        ] },
+        { label: "Stack bytes in SS · lower address first", style: "stack", tone: "lavender", cells: [
+          { id: "low", label: "SS:7FFEh" },
+          { id: "high", label: "SS:7FFFh" }
+        ] }
+      ],
+      frames: [
+        { action: "Read CALL", say: "At 3456h:0100h the CPU encounters a three-byte near CALL to offset 0150h.", active: ["cs", "ip", "target"] },
+        { action: "Find the return address", say: "The same procedure can be called from several places. CALL saves 0103h so RET knows which caller to return to.", values: { return: "0103h" }, active: ["ip", "return"] },
+        { action: "Push one word", say: "SP moves down two. The lower byte 03h goes at the new top, and 01h goes one address higher.", values: { sp: "7FFEh", low: "03h", high: "01h" }, active: ["sp", "low", "high"], transfer: ["return", "low"] },
+        { action: "Enter the procedure", say: "IP becomes 0150h. A near call stays in CS=3456h.", values: { ip: "0150h" }, active: ["target", "ip", "cs"] },
+        { action: "RET pops the word", say: "RET rebuilds 0103h from 03h and 01h, then moves SP up two. Those bytes now sit outside the active stack.", values: { ip: "0103h", sp: "8000h" }, active: ["ip", "sp", "return"], transfer: ["low", "ip"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "Which two bytes appear at 7FFEh and 7FFFh in that order?",
+        options: ["01h, 03h", "50h, 01h", "03h, 01h"],
+        correct: 2,
+        why: "The stack gets the return IP of 0103h. The low byte is stored at the lower address."
+      }
+    },
+    1: {
+      title: "Watch a far CALL save two words",
+      tracks: [
+        { label: "16-bit state", style: "registers", tone: "cyan", cells: [
+          { id: "cs", label: "CS", value: "3456h" },
+          { id: "ip", label: "IP", value: "0100h" },
+          { id: "sp", label: "SP", value: "8000h", tone: "lime" },
+          { id: "return", label: "Return IP", value: "?", tone: "lavender" }
+        ] },
+        { label: "Stack bytes in SS · lower address first", style: "stack", tone: "lavender", cells: [
+          { id: "ipLow", label: "SS:7FFCh" },
+          { id: "ipHigh", label: "SS:7FFDh" },
+          { id: "csLow", label: "SS:7FFEh" },
+          { id: "csHigh", label: "SS:7FFFh" }
+        ] }
+      ],
+      frames: [
+        { action: "Read far CALL", say: "The five-byte direct far call at 3456h:0100h targets 2222h:0630h.", active: ["cs", "ip"] },
+        { action: "Find the return IP", say: "The next instruction starts at 0105h. The caller will need both 3456h and 0105h to resume.", values: { return: "0105h" }, active: ["cs", "return"] },
+        { action: "Push caller’s CS", say: "The first word takes SP to 7FFEh. The old CS goes into memory as 56h, then 34h.", values: { sp: "7FFEh", csLow: "56h", csHigh: "34h" }, active: ["cs", "sp", "csLow", "csHigh"], transfer: ["cs", "csLow"] },
+        { action: "Push return IP", say: "The second push puts 05h and 01h at the new top. SP now points to 7FFCh.", values: { sp: "7FFCh", ipLow: "05h", ipHigh: "01h" }, active: ["sp", "return", "ipLow", "ipHigh"], transfer: ["return", "ipLow"] },
+        { action: "Load the far destination", say: "The CPU enters the procedure at new CS:IP 2222h:0630h. The stack still holds the caller’s address.", values: { cs: "2222h", ip: "0630h" }, active: ["cs", "ip"] },
+        { action: "RETF pops IP, then CS", say: "The return pops 0105h first, then 3456h. After four bytes are consumed, SP is back at 8000h.", values: { ip: "0105h", cs: "3456h", sp: "8000h" }, active: ["ipLow", "ipHigh", "csLow", "csHigh", "sp"] }
+      ],
+      predict: {
+        at: 2,
+        prompt: "After the second push, what word will SP point at?",
+        options: ["The old CS, 3456h", "The destination IP, 0630h", "The return IP, 0105h"],
+        correct: 2,
+        why: "The return IP is pushed after the old CS, so it ends up at the lower address where SP points."
+      }
+    }
+  },
+  loops: {
+    1: {
+      title: "Sum three bytes into a 16-bit AX",
+      tracks: [
+        { label: "Byte array at DS:SI", style: "timeline", tone: "cyan", cells: [
+          { id: "first", label: "Offset +0", value: "F0h" },
+          { id: "second", label: "Offset +1", value: "30h" },
+          { id: "third", label: "Offset +2", value: "05h" }
+        ] },
+        { label: "Inside SumBytes", style: "registers", tone: "lavender", cells: [
+          { id: "dx", label: "DX · expanded byte", value: "0000h" },
+          { id: "ax", label: "AX · sum", value: "0000h", tone: "lime" },
+          { id: "si", label: "SI · next offset", value: "+0" },
+          { id: "cx", label: "CX · bytes left", value: "3" }
+        ] }
+      ],
+      frames: [
+        { action: "Initialize", say: "AX and DX start at zero. SI points to the first byte and CX says there are three bytes to read.", active: ["first", "si", "cx", "ax", "dx"] },
+        { action: "Read F0h", say: "Load F0h into DL. DH is zero, so DX contributes 00F0h to AX. INC advances SI and LOOP decrements CX.", values: { dx: "00F0h", ax: "00F0h", si: "+1", cx: "2" }, active: ["first", "dx", "ax", "si", "cx"], transfer: ["first", "dx"] },
+        { action: "Add 0030h", say: "00F0h + 0030h = 0120h. The carry from the low byte stays in AX because the addition is 16-bit.", values: { dx: "0030h", ax: "0120h", si: "+2", cx: "1" }, active: ["second", "dx", "ax", "si", "cx"], transfer: ["second", "dx"] },
+        { action: "Add 0005h", say: "The final byte increases AX to 0125h before LOOP lowers CX to zero and falls through.", values: { dx: "0005h", ax: "0125h", si: "+3", cx: "0" }, active: ["third", "ax", "si", "cx"], transfer: ["third", "dx"] },
+        { action: "Return AX", say: "USES restores the original SI, CX and DX. The caller receives 0125h in AX.", values: { dx: "restored", si: "+0", cx: "3" }, active: ["ax", "dx", "si", "cx"] }
+      ],
+      predict: {
+        at: 1,
+        prompt: "What will AX hold after adding the next byte, 30h?",
+        options: ["0020h", "0120h", "0030h"],
+        correct: 1,
+        why: "The sum is stored in 16-bit AX. 00F0h + 0030h = 0120h, including the carry into its high byte."
+      }
+    }
+  },
+  search: {
+    2: {
+      title: "Find a match on the final byte",
+      tracks: [
+        { label: "Byte array · search for 4", style: "timeline", tone: "cyan", cells: [
+          { id: "first", label: "Index 0", value: "7" },
+          { id: "second", label: "Index 1", value: "9" },
+          { id: "third", label: "Index 2", value: "4" }
+        ] },
+        { label: "Inside FindByte", style: "registers", tone: "lavender", cells: [
+          { id: "al", label: "AL · key", value: "4" },
+          { id: "dl", label: "DL · current byte", value: "—" },
+          { id: "bx", label: "BX · index", value: "0", tone: "lime" },
+          { id: "cx", label: "CX · count", value: "3" },
+          { id: "zf", label: "ZF · zero", value: "—", tone: "lime" }
+        ] }
+      ],
+      frames: [
+        { action: "Start at index 0", say: "AL holds the key. CX counts down the bytes, while BX chooses which byte to load next.", active: ["al", "bx", "cx", "first"] },
+        { action: "Read 7 · keep going", say: "BX advances to 1. CMP sees 7 differs from 4. LOOPNE decrements CX to 2 and branches.", values: { bx: "1", dl: "7", cx: "2", zf: "0" }, active: ["first", "dl", "zf", "cx"] },
+        { action: "Read 9 · keep going", say: "9 differs from 4. CX drops to 1, so LOOPNE goes back for one more byte.", values: { bx: "2", dl: "9", cx: "1" }, active: ["second", "dl", "zf", "cx"] },
+        { action: "Read 4 · CMP sets ZF", say: "BX advances to 3, then CMP compares 4 with 4. ZF becomes 1. LOOPNE has yet to decrement CX.", values: { bx: "3", dl: "4", zf: "1" }, active: ["third", "dl", "al", "zf"] },
+        { action: "LOOPNE falls through", say: "CX drops to zero. ZF is still 1. The loop reached the end and found a match on the same iteration.", values: { cx: "0" }, active: ["cx", "zf"] },
+        { action: "Confirm the match", say: ".IF checks the final byte against the key. It sees a match, even though CX reached zero.", active: ["al", "dl", "zf"] },
+        { action: "Return index 2", say: "DEC BX backs up to index 2. The procedure restores the caller’s CX and DX. ZF now reflects the index adjustment.", values: { bx: "2", cx: "3", dl: "restored", zf: "0" }, active: ["bx", "third"] }
+      ],
+      predict: {
+        at: 3,
+        prompt: "The last byte matches. What will LOOPNE do next?",
+        options: ["Leave CX at 1 and stop", "Decrement CX to 0 and stop with a match", "Decrement CX to 0 and report a miss"],
+        correct: 1,
+        why: "LOOPNE decrements first. CX=0 and ZF=1 can both be true, so the post-loop equality test reports success."
+      }
+    }
+  }
+};
+
+window.hardwareScenes = {
+  pins: {
+    0: {
+      title: "One set of wires, two jobs",
+      tracks: [
+        { label: "8088 read of byte address 00034h", style: "timeline", tone: "lime", cells: [
+          { id: "t1", label: "T1", value: "Address" },
+          { id: "t2", label: "T2", value: "Request" },
+          { id: "t3", label: "T3", value: "Sample" },
+          { id: "t4", label: "T4", value: "Finish" }
+        ] },
+        { label: "What you would see on the pins", style: "registers", tone: "cyan", cells: [
+          { id: "ad", label: "AD7–AD0", value: "Idle" },
+          { id: "ale", label: "ALE", value: "Low" },
+          { id: "saved", label: "Latch → RAM", value: "Previous byte" },
+          { id: "rd", label: "RD#", value: "High" },
+          { id: "cpu", label: "CPU gets", value: "—", tone: "lavender" }
+        ] }
+      ],
+      frames: [
+        { action: "Start a bus cycle", say: "The CPU wants one byte from address 00034h. AD7–AD0 are eight shared wires. First they say where to look, then they carry what came back.", active: ["ad"] },
+        { action: "Put the address on AD", say: "In T1, the CPU drives 34h on AD7–AD0. ALE goes high and the address latch passes 34h through to memory.", values: { ad: "34h (address)", ale: "High", saved: "34h (tracking)" }, active: ["t1", "ad", "ale", "saved"], transfer: ["ad", "saved"] },
+        { action: "Hold the address", say: "ALE falls. The latch keeps 34h on its own outputs so the CPU can release the shared pins.", values: { ale: "Low ↓", saved: "34h (held)" }, active: ["ale", "saved"] },
+        { action: "Request the read", say: "The CPU asserts RD# low in T2. Memory sees the address from the latch and starts driving the requested byte.", values: { ad: "Memory drives", rd: "Low", ale: "Low" }, active: ["t2", "rd", "ad", "saved"] },
+        { action: "Sample the returned byte", say: "At the end of T3 the CPU samples A7h from the shared pins. Memory still sees the address 34h separately at the latch output.", values: { ad: "A7h (data)", cpu: "A7h" }, active: ["t3", "ad", "cpu", "saved"], transfer: ["ad", "cpu"] },
+        { action: "End the transfer", say: "RD# returns high, the memory releases the shared pins, and the CPU keeps its byte.", values: { ad: "Released", rd: "High" }, active: ["t4", "rd", "cpu"] }
+      ],
+      predict: { at: 2, prompt: "Once memory puts A7h on AD7–AD0, what low address bits does it still see?", options: ["34h at the latch output", "A7h on the AD pins", "00h because ALE is low"], correct: 0, why: "The falling edge of ALE leaves 34h held in the latch. The AD pins can change jobs independently." }
+    }
+  },
+  clock: {
+    0: {
+      title: "Follow the two clock dividers",
+      tracks: [
+        { label: "8284A clock tree", style: "flow", tone: "cyan", cells: [
+          { id: "crystal", label: "Crystal", value: "18 MHz" },
+          { id: "divide3", label: "First divider", value: "÷3" },
+          { id: "clk", label: "CLK → CPU", value: "?", tone: "lime" },
+          { id: "divide2", label: "Second divider", value: "÷2" },
+          { id: "pclk", label: "PCLK → peripherals", value: "?", tone: "lavender" }
+        ] },
+        { label: "Undivided path", style: "flow", tone: "lavender", cells: [
+          { id: "osc", label: "OSC", value: "?" }
+        ] }
+      ],
+      frames: [
+        { action: "Feed the crystal clock in", say: "The crystal runs at 18 MHz. Follow the paths to see which clock each device actually gets.", active: ["crystal"] },
+        { action: "Copy the input frequency to OSC", say: "OSC takes the undivided input, so it remains at 18 MHz.", values: { osc: "18 MHz" }, active: ["crystal", "osc"] },
+        { action: "Divide by three for CLK", say: "The first divider turns 18 MHz into 6 MHz. The CPU gets one clock period for every three crystal periods.", values: { clk: "6 MHz" }, active: ["divide3", "clk"] },
+        { action: "Divide CLK by two for PCLK", say: "The second divider takes the 6 MHz output, giving peripherals a 3 MHz clock.", values: { pclk: "3 MHz" }, active: ["clk", "divide2", "pclk"] }
+      ],
+      predict: { at: 2, prompt: "What frequency comes out of PCLK?", options: ["9 MHz", "6 MHz", "3 MHz"], correct: 2, why: "PCLK divides CLK by two. The crystal has already been divided by three, so PCLK = 18 MHz ÷ 6 = 3 MHz." }
+    },
+    2: {
+      title: "Four clocks, then two extra",
+      tracks: [
+        { label: "No waits", style: "timeline", tone: "cyan", cells: [
+          { id: "n1", label: "T1" }, { id: "n2", label: "T2" },
+          { id: "n3", label: "T3" }, { id: "n4", label: "T4" }
+        ] },
+        { label: "Two waits", style: "timeline", tone: "lavender", cells: [
+          { id: "w1", label: "T1" }, { id: "w2", label: "T2" },
+          { id: "extra1", label: "Tw 1", tone: "lime" }, { id: "extra2", label: "Tw 2", tone: "lime" },
+          { id: "w3", label: "T3" }, { id: "w4", label: "T4" }
+        ] },
+        { label: "Duration at 6 MHz", style: "registers", tone: "lime", cells: [
+          { id: "period", label: "One T", value: "1,000/6 ns" },
+          { id: "d0", label: "No waits", value: "—" },
+          { id: "d2", label: "Two waits", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Find the width of one box", say: "A T state is one beat of the CPU clock. At 6 million beats a second, each box takes 1,000/6 ns.", active: ["period"] },
+        { action: "Count the normal cycle", say: "A normal bus cycle has four states. Multiply the period by four to get about 666.7 ns.", values: { d0: "≈ 666.7 ns" }, active: ["n1", "n2", "n3", "n4", "d0"] },
+        { action: "Insert waits after T2", say: "Each Tw takes one extra period. The CPU stays before T3 until the device is ready.", active: ["w2", "extra1", "extra2", "w3"] },
+        { action: "Finish T3 and T4", say: "Now count six states. Using the unrounded period, 6 × 1,000/6 is exactly 1,000 ns.", values: { d2: "1,000 ns" }, active: ["w3", "w4", "d2"] }
+      ]
+    },
+    3: {
+      title: "Who drives the bus?",
+      tracks: [
+        { label: "Bus stages", style: "timeline", tone: "lime", cells: [
+          { id: "s1", label: "T1", value: "Address" },
+          { id: "s2", label: "T2", value: "Strobe" },
+          { id: "s3", label: "T3", value: "Transfer" },
+          { id: "s4", label: "T4", value: "Release" }
+        ] },
+        { label: "Read cycle", style: "flow", tone: "cyan", cells: [
+          { id: "rd", label: "RD#", value: "High" },
+          { id: "read", label: "Data path", value: "—" },
+          { id: "readAt", label: "Receiver", value: "CPU" }
+        ] },
+        { label: "Write cycle", style: "flow", tone: "lavender", cells: [
+          { id: "wr", label: "WR#", value: "High" },
+          { id: "write", label: "Data path", value: "—" },
+          { id: "writeAt", label: "Receiver", value: "Memory" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with an address", say: "Both transfers start the same way. In T1 the CPU puts the address on the pins and the latch holds it.", active: ["s1"] },
+        { action: "Assert the command in T2", say: "To read, the CPU drives RD# low and memory provides data when ready. To write, the CPU drives WR# low and puts its data on the bus.", values: { rd: "Low ↓", wr: "Low ↓", read: "Memory → CPU", write: "CPU → Memory" }, active: ["s2", "rd", "wr", "read", "write"] },
+        { action: "Sample data on the read", say: "At the end of T3 the CPU samples the read data. On a write, it is still holding the outgoing data steady.", values: { readAt: "Samples at end of T3", writeAt: "Waiting for WR# to rise" }, active: ["s3", "readAt", "write"] },
+        { action: "Complete the write and release the bus", say: "In this timing example memory takes the written byte as WR# rises. The command signals then stay high until another transfer.", values: { rd: "High ↑", wr: "High ↑", writeAt: "Stores at WR# rising", read: "Released", write: "Released" }, active: ["s4", "rd", "wr", "writeAt"] }
+      ],
+      predict: { at: 0, prompt: "RD# is low in a read cycle. Which device puts the requested byte on the data lines?", options: ["The CPU", "The selected memory", "The address latch"], correct: 1, why: "The CPU sends the address and issues RD#. The selected memory supplies the read data." }
+    }
+  },
+  wait: {
+    1: {
+      title: "Try 0, 1, then 2 waits",
+      tracks: [
+        { label: "4 MHz bus · each box is 250 ns", style: "timeline", tone: "cyan", cells: [
+          { id: "b1", label: "T1" }, { id: "b2", label: "T2" },
+          { id: "tw1", label: "Tw 1", value: "Skipped", tone: "lime" }, { id: "tw2", label: "Tw 2", value: "Skipped", tone: "lime" },
+          { id: "b3", label: "T3" }, { id: "b4", label: "T4" }
+        ] },
+        { label: "Check both times", style: "registers", tone: "lavender", cells: [
+          { id: "budget", label: "Memory budget", value: "—" },
+          { id: "needed", label: "Device needs", value: "900 ns" },
+          { id: "full", label: "Full transfer", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Locate the sampling deadline", say: "The CPU samples near the end of T3. The memory loses 100 ns waiting for a valid address and 25 ns so its data is ready in time.", active: ["b1", "b3", "needed"] },
+        { action: "Try no waits", say: "By the end of T3 there are 750 ns. Subtract the two margins to get 625 ns for memory. This falls short of the 900 ns it needs.", values: { budget: "625 ns · short", full: "1,000 ns" }, active: ["b3", "budget", "needed"] },
+        { action: "Insert one 250 ns wait", say: "The CPU can’t sample data that hasn’t arrived. This wait delays the sample by one beat, giving memory 875 ns. It still needs 25 ns more.", values: { tw1: "Added", budget: "875 ns · short", full: "1,250 ns" }, active: ["tw1", "budget", "needed"] },
+        { action: "Insert one more wait", say: "The memory now has 1,125 ns. This is the first setting that meets its 900 ns access time.", values: { tw2: "Added", budget: "1,125 ns · fits", full: "1,500 ns" }, active: ["tw2", "budget", "needed"] },
+        { action: "Finish after T4", say: "The full transfer takes six clocks, or 1,500 ns. Only 1,125 ns of that is available for memory to produce read data.", active: ["b3", "b4", "budget", "full"] }
+      ],
+      predict: { at: 2, prompt: "What read budget would a second 250 ns wait give the memory?", options: ["875 ns", "1,125 ns", "1,500 ns"], correct: 1, why: "Add 250 ns to the current 875 ns memory budget. The full transfer also includes T4 and the two timing margins." }
+    },
+    2: {
+      title: "Watch READY hold the CPU at the boundary",
+      tracks: [
+        { label: "One-wait read", style: "timeline", tone: "cyan", cells: [
+          { id: "s1", label: "T1" }, { id: "s2", label: "T2" },
+          { id: "tw", label: "Tw", value: "Optional", tone: "lime" },
+          { id: "s3", label: "T3" }, { id: "s4", label: "T4" }
+        ] },
+        { label: "READY at the sampling points", style: "registers", tone: "lavender", cells: [
+          { id: "ready", label: "READY", value: "—" },
+          { id: "decision", label: "Next state", value: "T1" }
+        ] }
+      ],
+      frames: [
+        { action: "Put the address on the bus", say: "T1 starts the access. The memory gets the address before it can return data.", values: { decision: "T2" }, active: ["s1"] },
+        { action: "Sample READY at the end of T2", say: "READY is low, so the CPU inserts a wait state before T3.", values: { ready: "0 · low", tw: "Inserted", decision: "Tw" }, active: ["s2", "ready", "tw"], transfer: ["s2", "tw"] },
+        { action: "Check again in the wait", say: "READY has become high. This Tw still takes a full period, then T3 can proceed.", values: { ready: "1 · high", decision: "T3" }, active: ["tw", "ready", "decision"] },
+        { action: "Transfer data and finish", say: "The CPU reaches T3, samples the read data and then ends the transaction in T4.", values: { decision: "Idle" }, active: ["s3", "s4"], transfer: ["tw", "s3"] }
+      ],
+      predict: { at: 1, prompt: "What would happen if READY still read low in Tw?", options: ["T3 would begin anyway", "The CPU would insert another Tw", "The CPU would restart at T1"], correct: 1, why: "As long as READY samples low in a Tw, the bus gets another wait state before T3." }
+    }
+  },
+  mode: {
+    0: {
+      title: "How the mode pin changes the signal path",
+      tracks: [
+        { label: "Mode select", style: "registers", tone: "lime", cells: [
+          { id: "pin", label: "MN/MX#", value: "1 · +5 V" },
+          { id: "mode", label: "Mode", value: "Minimum" }
+        ] },
+        { label: "Bus commands", style: "flow", tone: "cyan", cells: [
+          { id: "cpu", label: "8086 sends", value: "—" },
+          { id: "decode", label: "8288 decoder", value: "Omitted" },
+          { id: "bus", label: "Bus receives", value: "—" }
+        ] },
+        { label: "8087 connection", style: "flow", tone: "lavender", cells: [
+          { id: "queue", label: "8086 queue pins", value: "—" },
+          { id: "coproc", label: "8087 receives", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with the pin high", say: "With MN/MX# tied to +5 V, the CPU uses minimum mode. This is the mode for simpler systems.", active: ["pin", "mode"] },
+        { action: "Send the controls from the CPU", say: "The CPU supplies the read, write, and latch controls directly. This design can leave out the 8288.", values: { cpu: "RD# · WR# · ALE", bus: "Commands from 8086" }, active: ["cpu", "bus"], transfer: ["cpu", "bus"] },
+        { action: "Compare a board with the mode pin low", say: "Tying the pin to ground selects maximum mode. The CPU now presents status bits for a bus controller to decode.", values: { pin: "0 · ground", mode: "Maximum", cpu: "S2:S1:S0", decode: "Receives status", bus: "?" }, active: ["pin", "mode", "cpu", "decode"] },
+        { action: "Generate the commands in the 8288", say: "The 8288 translates the CPU’s status bits into the bus commands needed by memory and I/O.", values: { decode: "Status → commands", bus: "Controller commands" }, active: ["decode", "bus"] },
+        { action: "Show the 8087 what the queue is doing", say: "QS1 and QS0 go to the 8087. Those pins report instruction-queue activity rather than asking memory to read or write.", values: { queue: "QS1:QS0", coproc: "Queue status" }, active: ["queue", "coproc"], transfer: ["queue", "coproc"] }
+      ],
+      predict: { at: 2, prompt: "In maximum mode, who turns S2:S1:S0 into bus commands?", options: ["The 8087 coprocessor", "The 8288 bus controller", "The 8284A clock generator"], correct: 1, why: "The 8288 decodes bus status. The 8087 receives queue status on QS1 and QS0." }
+    },
+    1: {
+      title: "One interrupt goes around IF",
+      tracks: [
+        { label: "CPU gate", style: "registers", tone: "lime", cells: [
+          { id: "if", label: "Interrupt flag IF", value: "0 · cleared" }
+        ] },
+        { label: "Maskable route", style: "flow", tone: "cyan", cells: [
+          { id: "intr", label: "INTR", value: "No request" },
+          { id: "gate", label: "Check IF", value: "—" },
+          { id: "inta", label: "INTA#", value: "High · idle" }
+        ] },
+        { label: "Nonmaskable route", style: "flow", tone: "lavender", cells: [
+          { id: "nmi", label: "NMI", value: "No request" },
+          { id: "vector", label: "Handler", value: "—" }
+        ] }
+      ],
+      frames: [
+        { action: "Start with IF cleared", say: "The interrupt flag controls whether the CPU accepts a maskable INTR request.", active: ["if"] },
+        { action: "Raise INTR", say: "The CPU sees that IF is zero. It does not acknowledge this maskable request.", values: { intr: "High · request", gate: "Blocked" }, active: ["intr", "gate", "if"] },
+        { action: "Send an NMI edge", say: "NMI is independent of IF. When the CPU services it, it uses interrupt vector 2.", values: { nmi: "Rising edge", vector: "Vector 2" }, active: ["nmi", "vector"] },
+        { action: "Compare a later request with IF set", say: "With IF set, the CPU can accept INTR at an instruction boundary and acknowledge using INTA#.", values: { if: "1 · set", gate: "Accepted", inta: "Low pulses", nmi: "Idle", vector: "—" }, active: ["if", "intr", "gate", "inta"] }
+      ],
+      predict: { at: 1, prompt: "What happens if an NMI edge arrives while IF is still clear?", options: ["The CPU can service NMI", "It is blocked until IF is set"], correct: 0, why: "Only INTR depends on IF. NMI can be accepted independently and uses vector 2." }
+    }
+  }
+};
+
+const canvasModule = (item) => "https://sjsu.instructure.com/courses/1631742/modules/items/" + item;
+const mockQuiz = canvasModule(18335100);
+const quizReview = canvasModule(18335110);
+const textbook = canvasModule(18181078);
+
+window.studyCourse = {
+  mock: mockQuiz,
+  review: quizReview,
+  resources: [
+    {title: "Quiz 2 review slides", detail: "Scope: Chapters 6 and 9 plus the six BCD/ASCII adjust instructions. Slide 2 lists the hardware figures. Slide 3 lists the assembly topics.", href: quizReview},
+    {title: "Original Canvas mock · 20 questions", detail: "The worked mock uses the question order, code, and numbers from this file.", href: mockQuiz},
+    {title: "Brey textbook · 8th edition", detail: "Printed pp. 172–175 cover BCD/ASCII. Pages 192–212 cover jumps, loops, and procedures. Pages 302–325 cover 8086/8088 hardware. The Canvas PDF page is 19 higher than the printed number.", href: textbook},
+    {title: "Chapter 9 figures", detail: "PDF pp. 334 (write bus), 335 (read bus), 339 (READY), 341 (wait-state generation).", href: textbook},
+    {title: "BCD/ASCII numerical problems", detail: "AAA, AAS, AAM, AAD, DAA, and DAS.", href: canvasModule(18181090)},
+    {title: "x86 MASM guide, Part II", detail: "CMP, signed and unsigned jumps, loops, and arrays.", href: canvasModule(18252156)}
+  ]
+};
+
+for (const lesson of [...window.decimalLessons, ...window.controlLessons, ...window.hardwareLessons]) {
+  if (lesson.source.startsWith("Mock")) lesson.sourceHref = mockQuiz;
+}
+
+</script>
+<script>
+(() => {
+  "use strict";
+
+  const course = window.studyCourse;
+  const scenes = {...window.decimalScenes, ...window.controlScenes, ...window.hardwareScenes};
+  const groups = [
+    { title: "BCD / ASCII", tone: "lime", lessons: window.decimalLessons, mock: window.mockDecimal },
+    { title: "Program control", tone: "lavender", lessons: window.controlLessons, mock: window.mockControl },
+    { title: "8086 / 8088", tone: "cyan", lessons: window.hardwareLessons, mock: window.mockHardware }
+  ];
+  const lessons = groups.flatMap(({title, tone, lessons}) => lessons.map(lesson => ({...lesson, group: title, tone})));
+  const lessonById = new Map(lessons.map(lesson => [lesson.id, lesson]));
+  const worked = groups.flatMap(({title, mock}) => mock.worked.map(question => ({...question, group: title})));
+  const fresh = groups.flatMap(({title, mock}) => mock.fresh.map(question => ({...question, group: title})));
+  const main = document.getElementById("content");
+  const index = document.getElementById("index");
+  const workspace = document.querySelector(".workspace");
+  const storageKey = "cmpe180d-study-v2";
+  let saved = {lesson: lessons[0].id, step: 0};
+
+  try {
+    const previous = JSON.parse(localStorage.getItem(storageKey));
+    if (previous && lessonById.has(previous.lesson) && Number.isInteger(previous.step)) saved = previous;
+  } catch {}
+
+  function remember(lesson, step) {
+    saved = {lesson, step};
+    try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
+  }
+
+  function node(tag, className, value) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (value) item.textContent = value;
+    return item;
+  }
+
+  function add(parent, tag, className, value) {
+    const item = node(tag, className, value);
+    parent.append(item);
+    return item;
+  }
+
+  function link(label, href, className) {
+    const item = node("a", className, label);
+    item.href = href;
+    if (href.startsWith("https:")) {
+      item.target = "_blank";
+      item.rel = "noopener noreferrer";
+    }
+    return item;
+  }
+
+  function button(label, className, action) {
+    const item = node("button", className, label);
+    item.type = "button";
+    item.addEventListener("click", action);
+    return item;
+  }
+
+  function heading(parent, tag, value, className = "") {
+    const item = add(parent, tag, `focus ${className}`, value);
+    item.tabIndex = -1;
+    return item;
+  }
+
+  function focusTop(target) {
+    window.scrollTo(0, 0);
+    target.focus({preventScroll: true});
+  }
+
+  function focusStep(target) {
+    target.focus({preventScroll: true});
+    const bounds = target.getBoundingClientRect();
+    if (bounds.top < 12 || bounds.bottom > window.innerHeight - 30) target.scrollIntoView({block: "start"});
+  }
+
+  function displayIndex(view, active) {
+    index.replaceChildren();
+    workspace.classList.toggle("no-index", view === "sources");
+    index.hidden = view === "sources";
+    if (index.hidden) return;
+    const details = add(index, "details");
+    details.open = window.matchMedia("(min-width: 740px)").matches;
+    const names = {learn: "Topics", worked: "Canvas mock questions", fresh: "New mock questions"};
+    add(details, "summary", "", names[view]);
+    const nav = add(details, "nav");
+    nav.setAttribute("aria-label", names[view]);
+    const selection = view === "worked" ? worked : fresh;
+    const activeGroup = view === "learn" ? lessonById.get(active).group : selection[active].group;
+
+    for (const group of groups) {
+      const section = add(nav, "details", "index-group");
+      section.open = group.title === activeGroup;
+      section.dataset.tone = group.tone;
+      add(section, "summary", "", group.title);
+      const list = add(section, "ul");
+      if (view === "learn") {
+        for (const lesson of group.lessons) {
+          const item = link(lesson.short, `#lesson/${lesson.id}`);
+          if (lesson.id === active) item.setAttribute("aria-current", "page");
+          add(list, "li").append(item);
+        }
+      } else {
+        selection.forEach((question, position) => {
+          if (question.group !== group.title) return;
+          const item = link("", `#${view}/${position + 1}`);
+          add(item, "span", "number", `Q${position + 1}`);
+          item.append(document.createTextNode(` ${question.title}`));
+          if (position === active) item.setAttribute("aria-current", "page");
+          add(list, "li").append(item);
+        });
+      }
+    }
+  }
+
+  function diagram(parent, value) {
+    const item = add(parent, "pre", "diagram");
+    const tokens = /(?<number>\b(?:[0-9][0-9A-F]*h|[01]{4,8})\b)|(?<signal>\b(?:ALE|READY|BHE|RD|WR|INTR|INTA|NMI|HOLD|HLDA|CLK|PCLK|OSC|AF|CF|ZF|OF|SF|CS|IP|SP|SS|AX|AH|AL|BX|BL|CX|SI|T[1-4]|Tw)\b#?)|(?<op>\b(?:AAA|AAS|DAA|DAS|AAM|AAD|ADD|SUB|CMP|MUL|DIV|CALL|RET|RETF|JMP|JNZ|JG|JA|JNE|JB|JL|LOOPNE|LOOP|JCXZ|MOV|INC|DEC|XOR|OR)\b)/g;
+    let start = 0;
+    for (const match of value.matchAll(tokens)) {
+      item.append(document.createTextNode(value.slice(start, match.index)));
+      const group = Object.keys(match.groups).find(name => match.groups[name]);
+      add(item, "span", `token-${group}`, match[0]);
+      start = match.index + match[0].length;
+    }
+    item.append(document.createTextNode(value.slice(start)));
+    if (value.split("\n").some(line => line.length > 42)) item.tabIndex = 0;
+  }
+
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function renderScene(parent, scene) {
+    const box = add(parent, "section", "scene");
+    box.setAttribute("aria-label", scene.title);
+    const top = add(box, "header", "scene-top");
+    const counter = add(top, "span", "scene-count");
+    const board = add(box, "div", "scene-board");
+    board.classList.toggle("has-stack", scene.tracks.some(track => track.style === "stack"));
+    const fields = new Map();
+    const connections = [];
+    const defaults = {};
+
+    for (const track of scene.tracks) {
+      const row = add(board, "section", "scene-track");
+      row.dataset.tone = track.tone;
+      add(row, "h3", "scene-track-title", track.label);
+      const scroller = add(row, "div", "track-scroll");
+      if (track.cells.length >= 4 && track.style !== "stack") {
+        scroller.tabIndex = 0;
+        scroller.setAttribute("aria-label", `${track.label} (scroll for more)`);
+      }
+      const cells = add(scroller, "div", `scene-cells ${track.style}`);
+      for (const [offset, cell] of track.cells.entries()) {
+        if (offset > 0 && (track.style === "flow" || track.style === "timeline")) {
+          const join = add(cells, "span", "scene-connector");
+          join.setAttribute("aria-hidden", "true");
+          const pulse = add(join, "i", "scene-pulse");
+          connections.push({join, pulse, from: track.cells[offset - 1].id, to: cell.id});
+        }
+        const tile = add(cells, "div", "scene-cell");
+        if (cell.tone) tile.dataset.tone = cell.tone;
+        add(tile, "span", "scene-cell-label", cell.label);
+        const value = add(tile, "div", "scene-cell-value");
+        defaults[cell.id] = cell.value ?? "—";
+        fields.set(cell.id, {tile, value});
+      }
+    }
+
+    const annotation = add(box, "div", "scene-annotation");
+    annotation.setAttribute("role", "status");
+    const action = add(annotation, "p", "scene-action");
+    const explain = add(annotation, "p", "scene-explain");
+    const controls = add(box, "div", "scene-controls");
+    let position = 0;
+    let timer = 0;
+    let chosen = false;
+    let resetPrediction;
+    const guess = scene.predict;
+    const last = scene.frames.length - 1;
+
+    const play = button("Play", "btn play", () => {
+      if (timer) {
+        pause();
+      } else {
+        if (position === last) {
+          resetPrediction?.();
+          setPosition(0, true);
+        }
+        if (guess?.at === position && !chosen) {
+          prediction.querySelector("button")?.focus();
+          return;
+        }
+        advance();
+        schedule();
+      }
+    });
+    const back = button("← Back", "btn", () => {
+      pause();
+      if (position > 0) setPosition(position - 1, true);
+    });
+    const next = button("Step →", "btn advance", () => {
+      pause();
+      advance();
+    });
+    top.append(play);
+    controls.append(back, next);
+
+    let prediction;
+    if (guess) {
+      prediction = add(box, "section", "scene-predict");
+      add(prediction, "p", "tag", "Predict the next step");
+      add(prediction, "h3", "", guess.prompt);
+      const choices = add(prediction, "div", "options");
+      const feedback = add(prediction, "p", "feedback");
+      feedback.setAttribute("role", "status");
+      for (const [offset, text] of guess.options.entries()) {
+        const answer = button(text, "btn option", () => {
+          chosen = true;
+          const correct = offset === guess.correct;
+          for (const [i, other] of Array.from(choices.children).entries()) {
+            other.setAttribute("aria-pressed", String(i === offset));
+            other.classList.toggle("wrong", i === offset && !correct);
+          }
+          feedback.classList.toggle("wrong", !correct);
+          feedback.textContent = `${correct ? "Correct" : "Check the reasoning"} · ${guess.why}`;
+        });
+        answer.setAttribute("aria-pressed", "false");
+        choices.append(answer);
+      }
+      resetPrediction = () => {
+        chosen = false;
+        feedback.textContent = "";
+        for (const answer of choices.children) {
+          answer.setAttribute("aria-pressed", "false");
+          answer.classList.remove("wrong");
+        }
+      };
+    }
+
+    function pause() {
+      clearTimeout(timer);
+      timer = 0;
+      play.textContent = position === last ? "↻ Replay" : "▶ Play";
+    }
+
+    function schedule() {
+      if (position === last || (guess?.at === position && !chosen)) {
+        pause();
+        return;
+      }
+      play.textContent = "Ⅱ Pause";
+      timer = window.setTimeout(() => {
+        if (!box.isConnected || document.hidden) {
+          pause();
+          return;
+        }
+        advance();
+        schedule();
+      }, 1900);
+    }
+
+    function advance() {
+      if (position < last) setPosition(position + 1, true, true);
+    }
+
+    function setPosition(target, animate, forward = false) {
+      position = Math.max(0, Math.min(last, target));
+      const frame = scene.frames[position];
+      const values = {...defaults};
+      for (const previous of scene.frames.slice(0, position + 1)) Object.assign(values, previous.values);
+      const active = new Set(frame.active);
+      const previousActive = new Set(scene.frames[position - 1]?.active);
+
+      for (const [id, {tile, value}] of fields) {
+        tile.dataset.active = String(active.has(id));
+        const changed = value.textContent !== values[id];
+        if (changed) value.textContent = values[id];
+        if (animate && changed && !motionPreference.matches) {
+          for (const animation of value.getAnimations()) animation.cancel();
+          value.animate([
+            {opacity: .35, transform: "translateY(6px)"},
+            {opacity: 1, transform: "translateY(0)"}
+          ], {duration: 260, easing: "cubic-bezier(.2,.8,.2,1)"});
+        }
+      }
+
+      for (const {join, pulse, from, to} of connections) {
+        const transfer = animate && active.has(to) && (active.has(from) || previousActive.has(from));
+        join.dataset.active = String(transfer);
+        if (transfer && !motionPreference.matches) {
+          const animation = pulse.getAnimations()[0];
+          if (animation) {
+            animation.currentTime = 0;
+            animation.play();
+          }
+        }
+      }
+      counter.textContent = `Frame ${position + 1} of ${last + 1}`;
+      action.textContent = frame.action;
+      explain.textContent = frame.say;
+      const nextAction = scene.frames[position + 1]?.action;
+      next.textContent = nextAction && nextAction.length <= 27 ? `${nextAction} →` : "Next frame →";
+      if (nextAction) next.setAttribute("title", nextAction);
+      else next.removeAttribute("title");
+      back.setAttribute("aria-disabled", String(position === 0));
+      next.setAttribute("aria-disabled", String(position === last));
+      if (!timer) play.textContent = position === last ? "↻ Replay" : "▶ Play";
+      if (prediction) prediction.hidden = position !== guess.at;
+      if (forward && frame.transfer && !motionPreference.matches) moveDot(frame.transfer);
+    }
+
+    function moveDot([start, end]) {
+      const origin = board.getBoundingClientRect();
+      const center = id => {
+        const rect = fields.get(id).tile.getBoundingClientRect();
+        return {x: (rect.left + rect.right) / 2 - origin.left, y: (rect.top + rect.bottom) / 2 - origin.top};
+      };
+      const from = center(start);
+      const to = center(end);
+      if ([from, to].some(point => point.x < 0 || point.x > origin.width)) return;
+      const dot = add(board, "span", "moving-dot");
+      dot.setAttribute("aria-hidden", "true");
+      const anim = dot.animate([
+        {offset: 0, transform: `translate(${from.x}px, ${from.y}px) scale(.65)`, opacity: 0},
+        {offset: .17, opacity: 1},
+        {offset: .83, opacity: 1},
+        {offset: 1, transform: `translate(${to.x}px, ${to.y}px) scale(1.3)`, opacity: 0}
+      ], {duration: 680, easing: "cubic-bezier(.23,.65,.35,1)"});
+      anim.addEventListener("finish", () => dot.remove(), {once: true});
+      anim.addEventListener("cancel", () => dot.remove(), {once: true});
+    }
+
+    setPosition(0, false);
+  }
+
+
+  function renderDecimalLab(parent) {
+    add(parent, "h3", "", "Change either digit");
+    const fields = add(parent, "div", "lab-fields");
+
+    function digitField(label, initial) {
+      const field = add(fields, "label", "lab-field", label);
+      const input = add(field, "input");
+      input.type = "number";
+      input.min = "0";
+      input.max = "9";
+      input.step = "1";
+      input.inputMode = "numeric";
+      input.required = true;
+      input.value = initial;
+      return input;
+    }
+
+    const first = digitField("First digit", "7");
+    const second = digitField("Second digit", "8");
+    const results = add(parent, "div", "lab-result");
+
+    function resultCell(label) {
+      const cell = add(results, "div", "lab-cell");
+      add(cell, "span", "lab-label", label);
+      return add(cell, "span", "lab-value");
+    }
+
+    const codes = resultCell("ASCII codes");
+    const raw = resultCell("ADD → AL");
+    const aux = resultCell("ADD → AF");
+    const tens = resultCell("AAA → AH");
+    const ones = resultCell("AAA → AL");
+    const carry = resultCell("AAA → CF");
+    const values = [codes, raw, aux, tens, ones, carry];
+    const note = add(parent, "p", "note");
+    note.setAttribute("aria-live", "polite");
+
+    const hex = (value) => value.toString(16).toUpperCase().padStart(2, "0") + "h";
+
+    function update() {
+      if (!first.validity.valid || !second.validity.valid) {
+        values.forEach((cell) => { cell.textContent = "—"; });
+        note.textContent = "Enter a whole digit from 0 to 9 in each box.";
+        return;
+      }
+
+      const a = first.valueAsNumber;
+      const b = second.valueAsNumber;
+      const decimal = a + b;
+      const asciiA = 0x30 + a;
+      const asciiB = 0x30 + b;
+      const addAl = asciiA + asciiB;
+      const low = addAl & 0x0f;
+      const af = decimal > 0x0f;
+      const adjust = low > 9 || af;
+      const adjustAl = (addAl + (adjust ? 6 : 0)) & 0x0f;
+
+      codes.textContent = hex(asciiA) + " + " + hex(asciiB);
+      raw.textContent = hex(addAl);
+      aux.textContent = af ? "1" : "0";
+      tens.textContent = adjust ? "01h" : "00h";
+      ones.textContent = hex(adjustAl);
+      carry.textContent = adjust ? "1" : "0";
+
+      if (af) {
+        note.textContent = `${a} + ${b} = ${decimal}. The nibble already wrapped at 16, leaving ${low} and setting AF. AAA adds 6 to ${low}, leaves ${adjustAl} in AL, and records one ten in AH.`;
+      } else if (adjust) {
+        note.textContent = `${a} + ${b} = ${decimal}. The low nibble exceeds 9. Adding 6 and dropping the next bit gives ${decimal} + 6 − 16 = ${adjustAl}. AH records the ten.`;
+      } else {
+        note.textContent = `${a} + ${b} = ${decimal} fits in one decimal digit. AAA keeps that low nibble, clears AL’s high nibble, and leaves AH at zero.`;
+      }
+    }
+
+    first.addEventListener("input", update);
+    second.addEventListener("input", update);
+    update();
+  }
+
+function renderControlLab(parent) {
+  const lab = add(parent, "section", "lab");
+  add(lab, "h3", "", "Try a short jump");
+  add(lab, "p", "note", "Change either hex address. A short JMP uses two bytes, so its displacement is measured from IP + 2.");
+
+  const fields = add(lab, "div", "lab-fields");
+  const inputs = ["Current IP (hex)", "Target IP (hex)"].map(label => {
+    const field = add(fields, "label", "lab-field");
+    add(field, "span", "lab-label", label);
+    const input = add(field, "input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "characters");
+    return input;
+  });
+
+  const presets = add(lab, "div", "lab-fields");
+  const setInputs = (origin, target) => {
+    inputs[0].value = origin;
+    inputs[1].value = target;
+    update();
+  };
+  presets.append(
+    button("Backward jump", "", () => setInputs("0120", "0110")),
+    button("Out of range", "", () => setInputs("0600", "0581")),
+    button("Wrap past FFFFh", "", () => setInputs("FFFC", "0001"))
+  );
+
+  const result = add(lab, "div", "lab-result");
+  const [next, distance, range, encoding] = ["Next IP", "Displacement", "Short reach", "Machine bytes"].map(label => {
+    const cell = add(result, "div", "lab-cell");
+    add(cell, "div", "lab-label", label);
+    return add(cell, "div", "lab-value");
+  });
+  const detail = add(lab, "p", "note");
+  detail.setAttribute("aria-live", "polite");
+
+  const hex = (value, width) => value.toString(16).toUpperCase().padStart(width, "0");
+  const readHex = text => {
+    const match = text.trim().match(/^(?:0x)?([0-9a-f]{1,4})(?:h)?$/i);
+    return match ? Number.parseInt(match[1], 16) : null;
+  };
+
+  function update() {
+    const [origin, target] = inputs.map(input => {
+      const address = readHex(input.value);
+      input.setAttribute("aria-invalid", String(address === null));
+      return address;
+    });
+    if (origin === null || target === null) {
+      for (const cell of [next, distance, range, encoding]) cell.textContent = "—";
+      detail.textContent = "Enter one to four hex digits in each field. Examples are 0120, 0x0120, and 0120h.";
+      return;
+    }
+
+    const nextIp = (origin + 2) & 0xffff;
+    const rawDistance = target - nextIp;
+    const displacement = ((rawDistance + 0x8000) & 0xffff) - 0x8000;
+    const fits = displacement >= -128 && displacement <= 127;
+    const signed = displacement < 0 ? `−${Math.abs(displacement)}` : `+${displacement}`;
+    next.textContent = `${hex(nextIp, 4)}h`;
+    distance.textContent = `${signed} bytes`;
+    range.textContent = fits ? "Fits" : "Out of range";
+    encoding.textContent = fits ? `EB ${hex(displacement & 0xff, 2)}` : "—";
+
+    const wrapped = nextIp < origin || displacement !== rawDistance;
+    const wrapNote = wrapped ? " The 16-bit offset wraps between FFFFh and 0000h within the same code segment." : "";
+    detail.textContent = `The signed distance from ${hex(nextIp, 4)}h to ${hex(target, 4)}h is ${signed}. The short range is −128 through +127 bytes.${wrapNote}`;
+  }
+
+  for (const input of inputs) input.addEventListener("input", update);
+  setInputs("0120", "0110");
+}
+
+function renderHardwareLab(parent) {
+  const box = add(parent, "section", "lab");
+  add(box, "h3", "", "Try a slower memory chip");
+  add(box, "p", "note", "5 MHz clock · 200 ns per state · 460 ns read budget with no waits");
+  const fields = add(box, "div", "lab-fields");
+  const field = add(fields, "label", "lab-field");
+  add(field, "span", "lab-label", "Memory access time");
+  const slider = add(field, "input", "");
+  slider.type = "range";
+  slider.min = "200";
+  slider.max = "1050";
+  slider.step = "10";
+  slider.value = "600";
+  const selected = add(field, "span", "lab-value");
+  selected.setAttribute("aria-hidden", "true");
+
+  const scroller = add(box, "div", "track-scroll");
+  scroller.tabIndex = 0;
+  scroller.setAttribute("role", "region");
+  scroller.setAttribute("aria-label", "Bus timeline");
+  const timeline = add(scroller, "div", "scene-cells timeline");
+  const results = add(box, "div", "lab-result");
+  const valueFor = (label) => {
+    const cell = add(results, "div", "lab-cell");
+    add(cell, "span", "lab-label", label);
+    return add(cell, "strong", "lab-value");
+  };
+  const waitsValue = valueFor("Wait states");
+  const accessValue = valueFor("Read budget");
+  const totalValue = valueFor("Full cycle");
+  const explanation = add(box, "p", "note");
+  explanation.setAttribute("role", "status");
+
+  const period = 200;
+  const baseWindow = 3 * period - 110 - 30;
+  let drawnWaits = -1;
+
+  function update() {
+    const accessTime = Number(slider.value);
+    const waits = Math.max(0, Math.ceil((accessTime - baseWindow) / period));
+    const readWindow = baseWindow + waits * period;
+    const fullCycle = (4 + waits) * period;
+    selected.textContent = accessTime + " ns";
+    slider.setAttribute("aria-valuetext", accessTime + " nanoseconds");
+    waitsValue.textContent = String(waits);
+    accessValue.textContent = readWindow + " ns";
+    totalValue.textContent = fullCycle + " ns";
+    const shortfall = accessTime - (readWindow - period);
+    const previous = waits === 2 ? "1 wait" : (waits - 1) + " waits";
+    explanation.textContent = waits
+      ? "At " + previous + ", the read budget falls " + shortfall + " ns short. Add a 200 ns wait before T3 to reach " + readWindow + " ns."
+      : "At 5 MHz, the read window is 3 × 200 − 110 − 30 = 460 ns. This memory fits, so T3 follows T2.";
+    if (drawnWaits === waits) return;
+    timeline.replaceChildren();
+    const states = ["T1", "T2", ...Array.from({length: waits}, (_, index) => "Tw " + (index + 1)), "T3", "T4"];
+    for (const state of states) {
+      const tile = add(timeline, "div", "scene-cell");
+      tile.dataset.tone = "cyan";
+      add(tile, "span", "scene-cell-label", state);
+      add(tile, "span", "scene-cell-value", "200 ns");
+      if (state.startsWith("Tw")) {
+        tile.dataset.tone = "lime";
+        tile.dataset.active = "true";
+      }
+    }
+    drawnWaits = waits;
+  }
+
+  slider.addEventListener("input", update);
+  update();
+}
+
+
+  const liveLabs = {
+    unpacked: {1: {label: "Try two different digits", render: renderDecimalLab}},
+    jmp: {0: {label: "Try different jump addresses", render: renderControlLab}},
+    wait: {1: {label: "Change the memory speed", render: renderHardwareLab}}
+  };
+
+  function drawStep(container, step, number, count, scene, lab) {
+    const row = add(container, "div", "step-title");
+    const title = heading(row, "h2", step.label);
+    add(row, "span", "step-count", `${number + 1} / ${count}`);
+    if (scene) {
+      renderScene(container, scene);
+      if (lab) {
+        const controls = add(container, "details", "live-lab");
+        add(controls, "summary", "", lab.label);
+        lab.render(add(controls, "div", "lab-body"));
+      }
+      if (step.visual || step.note) {
+        const reference = add(container, "details", "trace-reference");
+        add(reference, "summary", "", "Show the trace as text");
+        if (step.visual) diagram(reference, step.visual);
+        if (step.note) add(reference, "p", "note", step.note);
+      }
+    } else {
+      if (step.visual) diagram(container, step.visual);
+      if (step.note) add(container, "p", "note", step.note);
+    }
+    return title;
+  }
+
+  function source(parent, label, href) {
+    add(parent, "p", "source").append(link(label, href));
+  }
+
+  function quiz(parent, item) {
+    const title = heading(parent, "h2", item.prompt);
+    const choices = add(parent, "div", "options");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Answers");
+    const feedback = node("p", "feedback");
+    feedback.setAttribute("role", "status");
+
+    function reveal(picked, manual = false) {
+      const correct = picked === item.correct;
+      for (const [number, option] of Array.from(choices.children).entries()) {
+        option.setAttribute("aria-pressed", String(number === picked));
+        option.classList.toggle("wrong", number === picked && !correct);
+      }
+      feedback.classList.toggle("wrong", !correct);
+      feedback.textContent = correct ? `${manual ? "Answer" : "Correct"} · ${item.why}` :
+        (item.hints?.[picked] || "Try another answer or reveal the working.");
+    }
+
+    item.options.forEach((value, position) => {
+      const option = button(value, "btn option", () => reveal(position));
+      option.setAttribute("aria-pressed", "false");
+      choices.append(option);
+    });
+    parent.append(feedback);
+    const tools = add(parent, "div", "actions");
+    tools.append(button("Show working", "btn", () => reveal(item.correct, true)));
+    return title;
+  }
+
+  function drill(parent, item) {
+    const extra = add(parent, "details", "drill");
+    add(extra, "summary", "", "One more on paper");
+    add(extra, "p", "note", item.prompt);
+    const answer = add(extra, "details");
+    add(answer, "summary", "", "Show answer");
+    add(answer, "p", "note", item.answer);
+  }
+
+  function showLesson(lesson, step, focus = "page") {
+    main.replaceChildren();
+    const current = Math.min(Math.max(0, step), lesson.steps.length);
+    const checking = current === lesson.steps.length;
+    remember(lesson.id, current);
+    add(main, "p", "context", lesson.group).dataset.tone = lesson.tone;
+    const title = heading(main, "h1", lesson.title);
+    if (current === 0 && lesson.concept) add(main, "p", "lead", lesson.concept);
+    const panel = add(main, "article", "panel");
+    const scene = scenes[lesson.id]?.[current];
+    const stepHeading = checking ? quiz(panel, lesson.question) :
+      drawStep(panel, lesson.steps[current], current, lesson.steps.length, scene, liveLabs[lesson.id]?.[current]);
+    if (checking && lesson.drill) drill(panel, lesson.drill);
+    const actions = add(panel, "div", "actions");
+
+    if (current > 0) actions.append(button("← Back a step", "btn", () => showLesson(lesson, current - 1, "step")));
+    if (!checking) {
+      const nextLabel = current === lesson.steps.length - 1 ? "Try a question →" : "Continue lesson →";
+      actions.append(button(nextLabel, "btn primary", () => showLesson(lesson, current + 1, "step")));
+    } else {
+      const next = lessons[lessons.indexOf(lesson) + 1];
+      actions.append(next ? link(`Next · ${next.short} →`, `#lesson/${next.id}`, "btn primary") :
+        link("Work through the Canvas mock →", "#worked", "btn primary"));
+    }
+    if (lesson.source) source(main, lesson.source, lesson.sourceHref || course.review);
+    if (focus === "page") focusTop(title);
+    if (focus === "step") focusStep(stepHeading);
+  }
+
+  function stageSolution(container, item, stage, focus = false) {
+    container.replaceChildren();
+    const title = drawStep(container, item.steps[stage], stage, item.steps.length);
+    const controls = add(container, "div", "actions");
+    if (stage > 0) controls.append(button("← Back a step", "btn", () => stageSolution(container, item, stage - 1, true)));
+    if (stage + 1 < item.steps.length) controls.append(button("Next solution step →", "btn primary", () => stageSolution(container, item, stage + 1, true)));
+    if (focus) focusStep(title);
+  }
+
+  function showMock(view, position, focus) {
+    const original = view === "worked";
+    const items = original ? worked : fresh;
+    const item = items[position];
+    const title = heading(main, "h1", `Q${position + 1}. ${item.title}`);
+    const context = node("p", "context", `${original ? "Canvas mock · Worked solution" : "New mock"} · ${item.group}`);
+    main.prepend(context);
+    add(main, "div", "prompt", item.prompt);
+    const area = add(main, "section", "panel");
+    if (original) {
+      stageSolution(area, item, 0);
+    } else {
+      area.append(button("Show solution", "btn", () => stageSolution(area, item, 0, true)));
+    }
+    const navigation = add(main, "nav", "question-nav");
+    navigation.setAttribute("aria-label", "Move between mock questions");
+    if (position > 0) navigation.append(link(`← Q${position}`, `#${view}/${position}`, "btn"));
+    if (position + 1 < items.length) navigation.append(link(`Next question · Q${position + 2} →`, `#${view}/${position + 2}`, "btn primary"));
+    else if (original) navigation.append(link("Try the new mock →", "#fresh", "btn primary"));
+    if (original) source(main, "Open the original Canvas questions", course.mock);
+    if (focus) focusTop(title);
+  }
+
+  function showSources(focus) {
+    const title = heading(main, "h1", "Canvas sources");
+    const list = add(main, "ul", "resource-list");
+    for (const entry of course.resources) {
+      const item = add(list, "li");
+      item.append(link(entry.title, entry.href));
+      if (entry.detail) add(item, "p", "", entry.detail);
+    }
+    if (focus) focusTop(title);
+  }
+
+  function route(focus = false) {
+    const [page, segment] = location.hash.slice(1).split("/");
+    const view = page === "worked" || page === "fresh" || page === "sources" ? page : "learn";
+    for (const item of document.querySelectorAll(".top nav a")) {
+      if (item.getAttribute("href") === `#${view}`) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    }
+    main.replaceChildren();
+    if (view === "sources") {
+      displayIndex(view);
+      showSources(focus);
+    } else if (view === "worked" || view === "fresh") {
+      const items = view === "worked" ? worked : fresh;
+      const target = Number(segment);
+      const position = Number.isInteger(target) && target >= 1 && target <= items.length ? target - 1 : 0;
+      displayIndex(view, position);
+      showMock(view, position, focus);
+    } else {
+      const explicit = page === "lesson" ? lessonById.get(segment) : undefined;
+      const lesson = explicit || lessonById.get(saved.lesson) || lessons[0];
+      const step = !explicit || explicit.id === saved.lesson ? saved.step : 0;
+      displayIndex(view, lesson.id);
+      showLesson(lesson, step, focus ? "page" : false);
+    }
+  }
+
+  document.querySelector(".skip").addEventListener("click", event => {
+    event.preventDefault();
+    main.focus();
+  });
+  window.addEventListener("hashchange", () => route(true));
+  route();
+})();
+</script>
+</body>
+</html>
