@@ -16,10 +16,13 @@ export default function Scene({scene}) {
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [choice, setChoice] = useState(null);
+  const [visible, setVisible] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const board = useRef(null);
   const dot = useRef(null);
   const prediction = useRef(null);
   const previous = useRef(0);
+  const inView = useRef(true);
   const guess = scene.predict;
   const last = frames.length - 1;
   const frame = frames[position];
@@ -29,7 +32,7 @@ export default function Scene({scene}) {
 
   function seek(target, play = false) {
     setPosition(target);
-    setPlaying(play && target < last && target !== pauseAt);
+    setPlaying(play && visible && target < last && target !== pauseAt);
   }
 
   function playOrPause() {
@@ -37,15 +40,39 @@ export default function Scene({scene}) {
     else if (position === last) {
       setChoice(null);
       setPosition(0);
-      setPlaying(guess?.at !== 0 && last > 0);
+      setPlaying(visible && guess?.at !== 0 && last > 0);
     } else if (position === pauseAt) prediction.current?.querySelector("button")?.focus();
     else seek(position + 1, true);
   }
 
   useEffect(() => {
-    if (!playing) return undefined;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const applyPreference = () => setReducedMotion(preference.matches);
+    const applyVisibility = () => {
+      const showing = inView.current && !document.hidden;
+      setVisible(showing);
+      if (!showing) setPlaying(false);
+    };
+    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
+      inView.current = entry.intersectionRatio > 0;
+      applyVisibility();
+    }) : null;
+    if (board.current) observer?.observe(board.current);
+    applyPreference();
+    applyVisibility();
+    preference.addEventListener("change", applyPreference);
+    document.addEventListener("visibilitychange", applyVisibility);
+    return () => {
+      observer?.disconnect();
+      preference.removeEventListener("change", applyPreference);
+      document.removeEventListener("visibilitychange", applyVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing || !visible) return undefined;
     const timer = window.setTimeout(() => {
-      if (document.hidden) {
+      if (!inView.current || document.hidden) {
         setPlaying(false);
         return;
       }
@@ -54,14 +81,26 @@ export default function Scene({scene}) {
       if (target >= last || target === pauseAt) setPlaying(false);
     }, 1900);
     return () => window.clearTimeout(timer);
-  }, [last, pauseAt, playing, position]);
+  }, [last, pauseAt, playing, position, visible]);
 
   useLayoutEffect(() => {
     const oldPosition = previous.current;
     previous.current = position;
-    if (oldPosition === position || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const element = board.current;
+    if (oldPosition === position || !visible || reducedMotion || document.hidden || !element?.animate) return undefined;
 
-    const tiles = new Map([...board.current.querySelectorAll("[data-cell-id]")].map(tile => [tile.dataset.cellId, tile]));
+    const tiles = new Map([...element.querySelectorAll("[data-cell-id]")].map(tile => [tile.dataset.cellId, tile]));
+    const pulses = element.querySelectorAll('.scene-connector[data-active="true"] .scene-pulse');
+    let transfer = null;
+    if (position > oldPosition && frame.transfer) {
+      const bounds = element.getBoundingClientRect();
+      const points = frame.transfer.map(id => {
+        const {left, right, top, bottom} = tiles.get(id).getBoundingClientRect();
+        return {x: (left + right) / 2 - bounds.left, y: (top + bottom) / 2 - bounds.top};
+      });
+      if (points.every(point => point.x >= 0 && point.x <= bounds.width)) transfer = points;
+    }
+
     const animations = [];
     for (const [id, tile] of tiles) {
       if (frame.values[id] !== frames[oldPosition].values[id]) {
@@ -71,31 +110,38 @@ export default function Scene({scene}) {
       }
     }
 
-    if (position > oldPosition && frame.transfer) {
-      const bounds = board.current.getBoundingClientRect();
-      const between = frame.transfer.map(id => {
-        const {left, right, top, bottom} = tiles.get(id).getBoundingClientRect();
-        return {x: (left + right) / 2 - bounds.left, y: (top + bottom) / 2 - bounds.top};
-      });
-      if (between.every(point => point.x >= 0 && point.x <= bounds.width)) {
-        const [from, to] = between;
-        animations.push(dot.current.animate([
-          {offset: 0, transform: `translate(${from.x}px, ${from.y}px) scale(.65)`, opacity: 0},
-          {offset: .17, opacity: 1},
-          {offset: .83, opacity: 1},
-          {offset: 1, transform: `translate(${to.x}px, ${to.y}px) scale(1.3)`, opacity: 0}
-        ], {duration: 680, easing: "cubic-bezier(.23,.65,.35,1)"}));
-      }
+    for (const pulse of pulses) {
+      animations.push(pulse.animate([
+        {transform: "translateX(-2px)", opacity: .2},
+        {offset: .2, opacity: 1},
+        {offset: .82, opacity: 1},
+        {transform: "translateX(17px)", opacity: 0}
+      ], {duration: 680, easing: "ease-out"}));
+    }
+    if (transfer) {
+      const [from, to] = transfer;
+      animations.push(dot.current.animate([
+        {offset: 0, transform: `translate(${from.x}px, ${from.y}px) scale(.65)`, opacity: 0},
+        {offset: .17, opacity: 1},
+        {offset: .83, opacity: 1},
+        {offset: 1, transform: `translate(${to.x}px, ${to.y}px) scale(1.3)`, opacity: 0}
+      ], {duration: 680, easing: "cubic-bezier(.23,.65,.35,1)"}));
     }
 
     return () => animations.forEach(animation => animation.cancel());
-  }, [frame, frames, position]);
+  }, [frame, frames, position, reducedMotion, visible]);
 
   const stack = scene.tracks.some(track => track.style === "stack");
   return <section className="scene" aria-label={scene.title}>
     <header className="scene-top">
       <span className="scene-count">Frame {position + 1} of {frames.length}</span>
-      <button type="button" className="btn play" onClick={playOrPause}>{playing ? "Ⅱ Pause" : position === last ? "↻ Replay" : "▶ Play"}</button>
+      <div className="scene-controls">
+        <button type="button" className="btn play" onClick={playOrPause}>{playing ? "Ⅱ Pause" : position === last ? "↻ Replay" : "▶ Play"}</button>
+        <button type="button" className="btn" aria-disabled={position === 0} onClick={() => seek(Math.max(0, position - 1))}>← Back</button>
+        <button type="button" className="btn advance" title={nextAction} aria-disabled={position === last} onClick={() => seek(Math.min(last, position + 1))}>
+          {nextAction && nextAction.length <= 27 ? `${nextAction} →` : "Next frame →"}
+        </button>
+      </div>
     </header>
     <div ref={board} className={stack ? "scene-board has-stack" : "scene-board"}>
       {scene.tracks.map(track => {
@@ -109,7 +155,7 @@ export default function Scene({scene}) {
                 const from = track.cells[index - 1]?.id;
                 const transfer = Boolean(prior && frame.active.has(cell.id) && (frame.active.has(from) || prior.active.has(from)));
                 return <Fragment key={cell.id}>
-                  {connected && index > 0 ? <span className="scene-connector" data-active={transfer} aria-hidden="true"><i className="scene-pulse" key={position} /></span> : null}
+                  {connected && index > 0 ? <span className="scene-connector" data-active={transfer} aria-hidden="true">{transfer ? <i className="scene-pulse" /> : null}</span> : null}
                   <div className="scene-cell" data-cell-id={cell.id} data-tone={cell.tone} data-active={frame.active.has(cell.id)}>
                     <span className="scene-cell-label">{cell.label}</span>
                     <div className="scene-cell-value">{frame.values[cell.id]}</div>
@@ -125,12 +171,6 @@ export default function Scene({scene}) {
     <div className="scene-annotation" role="status">
       <p className="scene-action">{frame.action}</p>
       <p className="scene-explain">{frame.say}</p>
-    </div>
-    <div className="scene-controls">
-      <button type="button" className="btn" aria-disabled={position === 0} onClick={() => seek(Math.max(0, position - 1))}>← Back</button>
-      <button type="button" className="btn advance" title={nextAction} aria-disabled={position === last} onClick={() => seek(Math.min(last, position + 1))}>
-        {nextAction && nextAction.length <= 27 ? `${nextAction} →` : "Next frame →"}
-      </button>
     </div>
     {guess?.at === position ? <section className="scene-predict" ref={prediction}>
       <p className="tag">Predict the next step</p>

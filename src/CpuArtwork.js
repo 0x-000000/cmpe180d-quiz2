@@ -65,24 +65,31 @@ const wires = {
   ready: [[580, 274], [580, 284], [231, 284]]
 };
 
-function movingPoint(points, progress) {
-  if (progress == null || progress >= 1) return null;
-  const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
-  let distance = progress * lengths.reduce((sum, length) => sum + length, 0);
-  for (const [i, length] of lengths.entries()) {
-    if (distance > length) {
-      distance -= length;
-      continue;
-    }
-    const [x, y] = points[i];
-    const [nextX, nextY] = points[i + 1];
-    const fraction = distance / length;
-    return [x + (nextX - x) * fraction, y + (nextY - y) * fraction];
-  }
-  return null;
+function busWires(frame) {
+  const colorsByWire = {
+    ale: frame.ale ? colors.lime : colors.idle,
+    ad: frame.ad && !frame.ale ? colors.cyan : colors.idle,
+    capture: frame.ale ? colors.cyan : colors.idle,
+    addr: colors.cyan,
+    rd: frame.rd ? colors.idle : colors.lavender,
+    wr: frame.wr ? colors.idle : colors.lavender,
+    ready: frame.ready ? colors.lime : colors.amber
+  };
+  return Object.entries(wires).map(([id, points]) => ({
+    id,
+    color: colorsByWire[id],
+    points: id === "ad" && frame.owner === "RAM" ? [...points].reverse() : points
+  }));
 }
 
-export function drawBus(ctx, frame, progress) {
+export function busPulses(frame) {
+  return busWires(frame).filter(({id}) => frame.flow.includes(id)).map(({id, color, points}) => ({
+    id, color, radius: 6, core: true,
+    points: id === "capture" && frame.ale ? [wires.ad[0], ...points] : points
+  }));
+}
+
+export function drawBus(ctx, frame) {
   function tone(kind) {
     return ({wait: colors.amber, asserted: colors.lavender, high: colors.lime, data: colors.cyan})[kind] || colors.idle;
   }
@@ -121,14 +128,6 @@ export function drawBus(ctx, frame, progress) {
     ctx.strokeStyle = colors.edge;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-  }
-
-  function pulse(points, progress, color) {
-    const point = movingPoint(points, progress);
-    if (point) {
-      mark(...point, color, 6);
-      mark(...point, colors.ink, 2);
-    }
   }
 
   function arrow(points, color) {
@@ -180,34 +179,15 @@ export function drawBus(ctx, frame, progress) {
     text(value, 96, y, {size: 13, color, mono: true, bold: true});
   }
 
-  const colorsByWire = {
-    ale: frame.ale ? colors.lime : colors.idle,
-    ad: frame.ad && !frame.ale ? colors.cyan : colors.idle,
-    capture: frame.ale ? colors.cyan : colors.idle,
-    addr: colors.cyan,
-    rd: frame.rd ? colors.idle : colors.lavender,
-    wr: frame.wr ? colors.idle : colors.lavender,
-    ready: frame.ready ? colors.lime : colors.amber
-  };
-  const directions = {
-    ...wires,
-    ad: frame.owner === "RAM" ? [...wires.ad].reverse() : wires.ad
-  };
-  for (const key of ["ale", "ad", "capture", "addr", "rd", "wr", "ready"]) {
-    const color = colorsByWire[key];
-    const points = directions[key];
-    path(points, color, key === "ad" ? 3 : 1.8);
-    if (key !== "ad" || (frame.ad && !frame.ale)) arrow(points, color);
-    if (key === "capture" && frame.ale) {
-      const addressOnAd = [wires.ad[0], ...points];
-      path(addressOnAd, color, 2.8);
-      pulse(addressOnAd, progress, color);
-    } else if (frame.flow.includes(key)) pulse(points, progress, color);
+  for (const {id, color, points} of busWires(frame)) {
+    path(points, color, id === "ad" ? 3 : 1.8);
+    if (id !== "ad" || (frame.ad && !frame.ale)) arrow(points, color);
+    if (id === "capture" && frame.ale) path([wires.ad[0], ...points], color, 2.8);
   }
 
   text("Latched address →", 476, 58, {size: 11, color: colors.cyan});
   if (frame.ale) text("34h · address", 289, 144, {align: "center", color: colors.cyan, size: 13, mono: true});
-  else text(frame.ad ? `${frame.ad} · data` : "no valid byte", 388, 143, {align: "center", color: colorsByWire.ad, mono: true, size: 14});
+  else text(frame.ad ? `${frame.ad} · data` : "no valid byte", 388, 143, {align: "center", color: frame.ad ? colors.cyan : colors.idle, mono: true, size: 14});
 }
 
 const modeColors = {
@@ -234,7 +214,11 @@ export const modeFrames = {
   ]
 };
 
-export function drawMode(ctx, mode, current, progress) {
+export function modePulses(frame) {
+  return frame.route ? [{id: frame.route, ...routes[frame.route], radius: 5}] : [];
+}
+
+export function drawMode(ctx, mode, current) {
   const colors = modeColors;
   function label(text, x, y, color, size = 13, alignment = "left") {
     ctx.fillStyle = color;
@@ -301,14 +285,4 @@ export function drawMode(ctx, mode, current, progress) {
   chip(41, 84, 153, 95, "8086", "CPU", colors.cyan, lit("cpu"));
   chip(503, 84, 135, 95, "RAM", "MEMORY", colors.lime, lit("memory"));
 
-  if (current.route) {
-    const route = routes[current.route];
-    const point = movingPoint(route.points, progress);
-    if (point) {
-      ctx.fillStyle = route.color;
-      ctx.beginPath();
-      ctx.arc(...point, 5, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-  }
 }

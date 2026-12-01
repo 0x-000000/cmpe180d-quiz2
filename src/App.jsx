@@ -113,8 +113,12 @@ function Schematic({lessonId, stage}) {
   return <CpuBusDiagram {...options} />;
 }
 
+function isSchematicStep(lessonId, stage) {
+  return lessonId === 'wait' || (lessonId === 'mode' && stage === 0) || Boolean(schematicSteps[lessonId]?.[stage]);
+}
+
 function Step({step, stage, count, titleRef, lessonId, scene, lab}) {
-  const hasSchematic = lessonId === 'wait' || (lessonId === 'mode' && stage === 0) || Boolean(schematicSteps[lessonId]?.[stage]);
+  const hasSchematic = isSchematicStep(lessonId, stage);
   const interactive = scene || hasSchematic;
   return (
     <>
@@ -198,6 +202,8 @@ function Lesson({lesson, initialStage, remember}) {
   const [stage, setStage] = useState(() => Math.min(Math.max(0, initialStage), count));
   const [titleRef, requestFocus] = useStepFocus(stage);
   const checking = stage === count;
+  const scene = scenes[lesson.id]?.[stage];
+  const visual = !checking && Boolean(scene || isSchematicStep(lesson.id, stage));
   const next = lessons[lessons.indexOf(lesson) + 1];
 
   useEffect(() => remember(lesson.id, stage), [lesson.id, stage, remember]);
@@ -212,17 +218,19 @@ function Lesson({lesson, initialStage, remember}) {
       <p className="context" data-tone={lesson.tone}>{lesson.group}</p>
       <h1 tabIndex={-1} className="focus">{lesson.title}</h1>
       {stage === 0 && lesson.concept ? <p className="lead">{lesson.concept}</p> : null}
-      <article className="panel" key={stage}>
+      <article className={visual ? 'panel panel-visual' : 'panel'} key={stage}>
         {checking
           ? <><Question question={lesson.question} titleRef={titleRef} />{lesson.drill ? <Drill item={lesson.drill} /> : null}</>
           : <Step step={lesson.steps[stage]} stage={stage} count={count} titleRef={titleRef}
-              lessonId={lesson.id} scene={scenes[lesson.id]?.[stage]} lab={labs[lesson.id]?.[stage]} />}
-        <div className="actions">
-          {stage > 0 ? <button type="button" className="btn" onClick={() => go(stage - 1)}>← Back a step</button> : null}
+              lessonId={lesson.id} scene={scene} lab={labs[lesson.id]?.[stage]} />}
+        <div className={visual ? 'actions lesson-actions' : 'actions'}>
+          {stage > 0 ? <button type="button" className="btn" onClick={() => go(stage - 1)}>
+            {visual ? 'Previous lesson step' : '← Back a step'}
+          </button> : null}
           {checking
             ? <a href={next ? `#lesson/${next.id}` : '#worked'} className="btn primary">{next ? `Next · ${next.short} →` : 'Work through the Canvas mock →'}</a>
-            : <button type="button" className="btn primary" onClick={() => go(stage + 1)}>
-                {stage === count - 1 ? 'Try a question →' : 'Continue lesson →'}
+            : <button type="button" className={visual ? 'btn lesson-next' : 'btn primary'} onClick={() => go(stage + 1)}>
+                {stage === count - 1 ? 'Try a question →' : visual ? 'Next lesson step' : 'Continue lesson →'}
               </button>}
         </div>
       </article>
