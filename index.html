@@ -397,6 +397,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 670; }
   background: #1b2435;
 }
 .cpu-controls { margin-left: auto; }
+.cpu-settings .cpu-zoom { display: none; }
 .cpu-settings .btn, .cpu-mode-options .btn { min-height: 34px; padding: 4px 9px; font-size: .82rem; }
 .cpu-settings .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
 .cpu-switch .btn[aria-pressed="true"], .cpu-mode-options .btn[aria-pressed="true"] {
@@ -496,6 +497,9 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 670; }
 .cpu-mode-section { margin-top: 20px; }
 .cpu-mode-section summary { color: var(--cyan); }
 @media (max-width: 570px) {
+  .cpu-settings .cpu-zoom { display: inline-flex; }
+  .cpu-board, .cpu-schematic { min-width: 0; }
+  .cpu-board-scroll.zoomed .cpu-board { min-width: 558px; }
   .cpu-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cpu-level:last-child { grid-column: 1 / -1; }
   .cpu-controls { margin-left: 0; }
@@ -2967,6 +2971,14 @@ function renderHardwareLab(parent) {
     const scroller = add(wrap, "div", "cpu-board-scroll");
     scroller.tabIndex = 0;
     scroller.setAttribute("aria-label", "8088 wiring diagram");
+    const zoom = button("Zoom diagram", "btn cpu-zoom", () => {
+      const zoomed = zoom.getAttribute("aria-pressed") !== "true";
+      scroller.classList.toggle("zoomed", zoomed);
+      zoom.setAttribute("aria-pressed", String(zoomed));
+      zoom.textContent = zoomed ? "Fit diagram" : "Zoom diagram";
+    });
+    zoom.setAttribute("aria-pressed", "false");
+    settings.append(zoom);
     const board = add(scroller, "canvas", "cpu-board");
     const width = 700;
     const height = 327;
