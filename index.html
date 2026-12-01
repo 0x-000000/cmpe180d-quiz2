@@ -377,6 +377,136 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 670; }
 }
 .lab-fields > button:hover { color: var(--ink); background: #26374b; }
 
+.cpu-panel { margin-top: 19px; }
+.cpu-visual {
+  overflow: hidden;
+  border: 1px solid #3b4b67;
+  border-radius: 12px;
+  background: #101522;
+}
+.cpu-settings, .cpu-controls, .cpu-switch, .cpu-mode-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cpu-settings {
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #344259;
+  background: #1b2435;
+}
+.cpu-controls { margin-left: auto; }
+.cpu-settings .btn, .cpu-mode-options .btn { min-height: 34px; padding: 4px 9px; font-size: .82rem; }
+.cpu-settings .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.cpu-switch .btn[aria-pressed="true"], .cpu-mode-options .btn[aria-pressed="true"] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: #243b49;
+}
+.cpu-waits {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d2dbea;
+  font-size: .79rem;
+  font-weight: 650;
+}
+.cpu-waits select {
+  min-height: 34px;
+  min-width: 44px;
+  padding: 3px 4px;
+  color: var(--ink);
+  background: #151d2c;
+  border: 1px solid #4b5d7a;
+  border-radius: 5px;
+  font: 650 .85rem/1 var(--mono);
+}
+.cpu-board-scroll, .cpu-schematic-scroll {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #576985 #101522;
+}
+.cpu-board-scroll:focus-visible, .cpu-schematic-scroll:focus-visible { outline-offset: -3px; }
+.cpu-board, .cpu-schematic {
+  display: block;
+  width: 100%;
+  min-width: 558px;
+  height: auto;
+}
+.cpu-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 13px 10px;
+}
+.cpu-phase {
+  min-width: 40px;
+  min-height: 34px;
+  padding: 4px 7px;
+  background: #1b2537;
+  border: 1px solid #364762;
+  border-radius: 5px;
+  color: #c7d4e6;
+  cursor: pointer;
+  font: 670 .8rem/1 var(--mono);
+}
+.cpu-phase[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: #203946; }
+.cpu-phase[data-wait="true"] { color: var(--lavender); }
+.cpu-phase[data-wait="true"][aria-pressed="true"] { border-color: var(--lavender); background: #302747; }
+.cpu-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(125px, 1.5fr);
+  gap: 1px;
+  padding-block: 1px;
+  background: #334058;
+}
+.cpu-level {
+  --signal: #b6c4db;
+  display: grid;
+  gap: 2px;
+  padding: 7px 8px;
+  background: #182235;
+}
+.cpu-level[data-level="high"] { --signal: var(--lime); }
+.cpu-level[data-level="asserted"] { --signal: var(--lavender); }
+.cpu-level[data-level="data"] { --signal: var(--cyan); }
+.cpu-level[data-level="wait"] { --signal: #ffd398; }
+.cpu-level-label { color: #c6d0e2; font-size: .69rem; }
+.cpu-level strong {
+  color: var(--signal);
+  font: 680 .83rem/1.25 var(--mono);
+  overflow-wrap: anywhere;
+}
+.cpu-key {
+  border-bottom: 1px solid #344259;
+  padding: 6px 13px;
+  background: #151d2b;
+  color: var(--muted);
+  font-size: .77rem;
+}
+.cpu-summary {
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px 13px;
+  background: #172032;
+}
+.cpu-action { color: var(--lime); font: 700 .87rem/1.4 var(--mono); }
+.cpu-reason { color: #dbe3f1; font-size: .91rem; max-width: 67ch; }
+.cpu-mode-section { margin-top: 20px; }
+.cpu-mode-section summary { color: var(--cyan); }
+@media (max-width: 570px) {
+  .cpu-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cpu-level:last-child { grid-column: 1 / -1; }
+  .cpu-controls { margin-left: 0; }
+}
+@media (max-width: 495px) {
+  .top nav { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpu-visual *, .cpu-mode-diagram * { scroll-behavior: auto; }
+}
+
 .resource-list a { font-weight: 700; }
 .resource-list p { margin-top: 3px; color: var(--muted); }
 @media (min-width: 740px) { .index > details:not([open]) > :not(summary) { display: block; } }
@@ -404,6 +534,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 670; }
     <a class="brand" href="#learn">CMPE 180D</a>
     <nav aria-label="Study views">
       <a href="#learn">Learn</a>
+      <a href="#cpu">CPU diagram</a>
       <a href="#worked">Canvas mock</a>
       <a href="#fresh">New mock</a>
       <a href="#sources">Sources</a>
@@ -2336,8 +2467,9 @@ for (const lesson of [...window.decimalLessons, ...window.controlLessons, ...win
 
   function displayIndex(view, active) {
     index.replaceChildren();
-    workspace.classList.toggle("no-index", view === "sources");
-    index.hidden = view === "sources";
+    const wideView = view === "sources" || view === "cpu";
+    workspace.classList.toggle("no-index", wideView);
+    index.hidden = wideView;
     if (index.hidden) return;
     const details = add(index, "details");
     details.open = window.matchMedia("(min-width: 740px)").matches;
@@ -2820,18 +2952,567 @@ function renderHardwareLab(parent) {
 }
 
 
+  function renderCpuBusDiagram(parent, {initialMode = "read", initialWaits = 1} = {}) {
+    const wrap = add(parent, "section", "cpu-visual");
+    wrap.setAttribute("aria-label", "Animated 8088 pin states");
+    const settings = add(wrap, "div", "cpu-settings");
+    const direction = add(settings, "div", "cpu-switch");
+    direction.setAttribute("role", "group");
+    direction.setAttribute("aria-label", "Memory operation");
+    const waitsField = add(settings, "label", "cpu-waits", "Wait states");
+    const waitsInput = add(waitsField, "select");
+    for (const n of [0, 1, 2]) add(waitsInput, "option", "", String(n)).value = String(n);
+    waitsInput.value = String(initialWaits);
+    const controls = add(settings, "div", "cpu-controls");
+    const scroller = add(wrap, "div", "cpu-board-scroll");
+    scroller.tabIndex = 0;
+    scroller.setAttribute("aria-label", "8088 wiring diagram");
+    const board = add(scroller, "canvas", "cpu-board");
+    const width = 700;
+    const height = 327;
+    const density = Math.min(2, window.devicePixelRatio || 1);
+    board.width = width * density;
+    board.height = height * density;
+    board.setAttribute("role", "img");
+    const ctx = board.getContext?.("2d");
+    if (ctx) ctx.scale(density, density);
+
+    const rail = add(wrap, "div", "cpu-rail");
+    rail.setAttribute("aria-label", "Bus cycle states");
+    const trace = add(wrap, "div", "cpu-levels");
+    trace.setAttribute("aria-label", "Current pin levels");
+    const fields = new Map();
+    for (const [id, label] of [["ale", "ALE · pin 25"], ["rd", "RD# · pin 32"], ["wr", "WR# · pin 29"], ["ready", "READY · pin 22"], ["ad", "AD7–AD0 · pins 9–16"]]) {
+      const cell = add(trace, "div", "cpu-level");
+      add(cell, "span", "cpu-level-label", label);
+      fields.set(id, {cell, value: add(cell, "strong")});
+    }
+    add(wrap, "p", "cpu-key", "RD# and WR# are active-low. A 0 turns them on.");
+    const summary = add(wrap, "div", "cpu-summary");
+    summary.setAttribute("role", "status");
+    const action = add(summary, "p", "cpu-action");
+    const reason = add(summary, "p", "cpu-reason");
+
+    let operation = initialMode;
+    let waits = initialWaits;
+    let current = 0;
+    let timer = 0;
+    let animation = 0;
+    const modes = ["read", "write"].map(mode => button(mode === "read" ? "Read" : "Write", "btn", () => {
+      operation = mode;
+      restart();
+    }));
+    direction.append(...modes);
+    waitsInput.addEventListener("change", () => {
+      waits = Number(waitsInput.value);
+      restart();
+    });
+
+    const back = button("Back", "btn", () => {
+      stop();
+      if (current > 0) paintFrame(current - 1);
+    });
+    const next = button("Step", "btn primary", () => {
+      stop();
+      if (current === frames.length - 1) paintFrame(0);
+      else paintFrame(current + 1);
+    });
+    const play = button("▶ Play cycle", "btn", () => {
+      if (timer) stop();
+      else {
+        if (current + 1 === frames.length) paintFrame(0);
+        else paintFrame(current + 1);
+        schedule();
+      }
+    });
+    controls.append(play, back, next);
+
+    const colors = {
+      bg: "#101522", chip: "#192235", edge: "#42526e", muted: "#aebbd3",
+      ink: "#eef0fa", idle: "#586781", lime: "#d3f7a5", cyan: "#9eeaf2",
+      lavender: "#dacaff", amber: "#ffd398"
+    };
+    const wires = {
+      ale: [[231, 102], [270, 102], [270, 63], [322, 63]],
+      ad: [[231, 162], [526, 162]],
+      capture: [[353, 162], [353, 104]],
+      addr: [[453, 76], [499, 76], [499, 128], [526, 128]],
+      rd: [[231, 209], [526, 209]],
+      wr: [[231, 245], [526, 245]],
+      ready: [[580, 274], [580, 284], [231, 284]]
+    };
+
+    function makeFrames() {
+      const read = operation === "read";
+      const stream = read ? "A7h" : "52h";
+      const normal = {ale: 0, rd: 1, wr: 1, ready: 1, ad: null, owner: "", stored: "A7h", address: "34h"};
+      const strobes = {rd: read ? 0 : 1, wr: read ? 1 : 0};
+      const data = read ? {ad: null, owner: ""} : {ad: stream, owner: "CPU"};
+      return [
+        {...normal, id: "T1", ale: 1, ready: waits ? 0 : 1, ad: "34h", owner: "CPU", flow: ["capture", "ale"],
+          title: "T1 · Put the address on the pins",
+          why: "The CPU drives 34h on AD7–AD0. ALE is high, so the latch follows that byte. The latch will hold 34h when ALE falls, freeing those wires for data."},
+        {...normal, ...strobes, ...data, id: "T2", ready: waits ? 0 : 1,
+          flow: [read ? "rd" : "wr", ...(read ? [] : ["ad"])],
+          title: read ? "T2 · Pull RD# low" : "T2 · Pull WR# low",
+          why: read
+            ? `The latch keeps the address while the CPU lets go of AD7–AD0. RD# = 0 tells memory to drive those wires. ${waits ? "READY = 0 at the end of T2, so the CPU inserts a wait." : "READY = 1 at the end of T2, so the CPU goes straight to T3."}`
+            : `The CPU replaces the address on AD7–AD0 with 52h. WR# = 0 tells memory it is a write. ${waits ? "READY = 0 at the end of T2, so the CPU holds the byte for a wait." : "READY = 1 at the end of T2, so the CPU goes straight to T3."}`},
+        ...Array.from({length: waits}, (_, i) => ({
+          ...normal, ...strobes, ...data, id: `Tw${i + 1}`, ready: i === waits - 1 ? 1 : 0,
+          flow: i === waits - 1 ? ["ready"] : [],
+          title: `Tw${i + 1} · ${i === waits - 1 ? "READY comes back high" : "READY is still low"}`,
+          why: i === waits - 1
+            ? "The CPU checks READY again during the wait. It sees 1, so T3 can start after this extra clock period."
+            : "READY is still 0 when the CPU checks. It keeps the command active and adds another full clock period before T3."
+        })),
+        {...normal, ...strobes, id: "T3", ad: stream, owner: read ? "RAM" : "CPU", flow: ["ad"],
+          title: read ? "T3 · Sample the byte" : "T3 · Keep the byte steady",
+          why: read
+            ? "RAM now drives A7h on AD7–AD0. The CPU samples the data at the end of T3, using the same pins that sent the address."
+            : "The CPU keeps driving 52h while WR# is low. The memory still sees the address from the latch."},
+        {...normal, id: "T4", stored: read ? "A7h" : stream, flow: [],
+          title: read ? "T4 · Release the bus" : "T4 · Finish the write",
+          why: read
+            ? "RD# goes high. RAM releases the shared pins, and the CPU keeps the byte it sampled."
+            : "WR# goes high to finish the transfer. The CPU releases AD7–AD0. The byte at the latched address is now 52h."}
+      ];
+    }
+
+    let frames = makeFrames();
+    let phaseButtons = [];
+
+    function restart() {
+      stop();
+      frames = makeFrames();
+      setupRail();
+      paintFrame(0);
+    }
+
+    function setupRail() {
+      rail.replaceChildren();
+      phaseButtons = frames.map((frame, index) => {
+        const item = button(frame.id, "cpu-phase", () => {
+          stop();
+          paintFrame(index);
+        });
+        if (frame.id.startsWith("Tw")) item.dataset.wait = "true";
+        rail.append(item);
+        return item;
+      });
+      for (const [index, mode] of ["read", "write"].entries()) {
+        modes[index].setAttribute("aria-pressed", String(operation === mode));
+      }
+    }
+
+    function stop() {
+      clearTimeout(timer);
+      timer = 0;
+      play.textContent = current === frames.length - 1 ? "↻ Replay" : "▶ Play cycle";
+    }
+
+    function schedule() {
+      if (current + 1 === frames.length) {
+        stop();
+        return;
+      }
+      play.textContent = "Ⅱ Pause";
+      timer = window.setTimeout(() => {
+        if (!wrap.isConnected || document.hidden) {
+          stop();
+          return;
+        }
+        paintFrame(current + 1);
+        schedule();
+      }, 2350);
+    }
+
+    function paintFrame(index, animate = true) {
+      current = index;
+      const frame = frames[current];
+      action.textContent = frame.title;
+      reason.textContent = frame.why;
+      for (const key of ["ale", "rd", "wr", "ready", "ad"]) {
+        const {value, cell} = fields.get(key);
+        if (key === "ad") {
+          value.textContent = frame.ad ? `${frame.ad} · ${frame.owner} drives` : "No valid byte";
+          cell.dataset.level = frame.ad ? "data" : "idle";
+        } else {
+          value.textContent = frame[key] ? "1 · high" : "0 · low";
+          cell.dataset.level = pinKind(key, frame[key]);
+        }
+      }
+      phaseButtons.forEach((phase, i) => phase.setAttribute("aria-pressed", String(i === current)));
+      if (current === 0) back.setAttribute("aria-disabled", "true");
+      else back.removeAttribute("aria-disabled");
+      next.textContent = current + 1 === frames.length ? "Start over" : `Step to ${frames[current + 1].id}`;
+      board.setAttribute("aria-label", `${frame.title}. ${frame.why}`);
+      if (!ctx) return;
+      if (animation) window.cancelAnimationFrame(animation);
+      draw(frame);
+      if (animate && !motionPreference.matches && frame.flow.length) {
+        const started = performance.now();
+        const tick = (now) => {
+          const progress = Math.min(1, (now - started) / 850);
+          if (!wrap.isConnected) return;
+          draw(frame, progress);
+          if (progress < 1) animation = window.requestAnimationFrame(tick);
+          else animation = 0;
+        };
+        animation = window.requestAnimationFrame(tick);
+      }
+    }
+
+    function pinKind(pin, value) {
+      if (pin === "ready" && !value) return "wait";
+      if ((pin === "rd" || pin === "wr") && !value) return "asserted";
+      return value ? "high" : "idle";
+    }
+
+    function tone(kind) {
+      return ({wait: colors.amber, asserted: colors.lavender, high: colors.lime, data: colors.cyan})[kind] || colors.idle;
+    }
+
+    function text(value, x, y, {color = colors.ink, size = 15, bold = false, align = "left", mono = false} = {}) {
+      ctx.font = `${bold ? 700 : 500} ${size}px ${mono ? "ui-monospace, monospace" : "system-ui, sans-serif"}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      ctx.fillText(value, x, y);
+    }
+
+    function path(points, color, lineWidth = 2) {
+      ctx.beginPath();
+      ctx.moveTo(...points[0]);
+      for (const point of points.slice(1)) ctx.lineTo(...point);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    function mark(x, y, color, radius = 4) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function card(x, y, w, h, r = 7) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = colors.chip;
+      ctx.fill();
+      ctx.strokeStyle = colors.edge;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function pulse(points, progress, color) {
+      if (progress === undefined || progress >= 1) return;
+      const legs = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+      const distance = legs.reduce((sum, length) => sum + length, 0);
+      let left = distance * progress;
+      for (const [i, length] of legs.entries()) {
+        if (left <= length) {
+          const [x0, y0] = points[i];
+          const [x1, y1] = points[i + 1];
+          const px = x0 + (x1 - x0) * left / length;
+          const py = y0 + (y1 - y0) * left / length;
+          mark(px, py, color, 6);
+          mark(px, py, colors.ink, 2);
+          return;
+        }
+        left -= length;
+      }
+    }
+
+    function arrow(points, color) {
+      const [x, y] = points.at(-1);
+      const [beforeX, beforeY] = points.at(-2);
+      const angle = Math.atan2(y - beforeY, x - beforeX);
+      path([
+        [x - Math.cos(angle - .57) * 9, y - Math.sin(angle - .57) * 9],
+        [x, y],
+        [x - Math.cos(angle + .57) * 9, y - Math.sin(angle + .57) * 9]
+      ], color, 2);
+    }
+
+    function draw(frame, progress) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, width, height);
+      for (let y = 10; y < height; y += 16) for (let x = 10; x < width; x += 16) mark(x, y, "#24314a", .72);
+
+      card(47, 34, 184, 269, 12);
+      card(322, 43, 131, 61);
+      card(526, 108, 138, 157, 8);
+      text("8088 CPU", 139, 55, {align: "center", size: 20, bold: true});
+      text("Minimum mode", 139, 76, {align: "center", size: 13, color: colors.muted});
+      text("74LS373 latch", 387, 61, {align: "center", size: 15, bold: true});
+      text(frame.ale ? "Follows 34h" : "Holds 34h", 387, 84, {align: "center", color: colors.cyan, mono: true, size: 13});
+      text("RAM", 600, 146, {align: "center", size: 20, bold: true});
+      text("[00034h]", 600, 181, {align: "center", size: 15, color: colors.muted, mono: true});
+      text(frame.stored, 600, 220, {align: "center", size: 26, color: colors.lime, mono: true, bold: true});
+      text("READY logic", 631, 284, {align: "center", size: 12, color: colors.muted});
+
+      const signalEntries = [["ALE", "ale", 102], ["AD7–0", "ad", 162], ["RD#", "rd", 209], ["WR#", "wr", 245], ["READY", "ready", 284]];
+      for (const [label, key, y] of signalEntries) {
+        const kind = key === "ad" ? (frame.ad ? "data" : "idle") : pinKind(key, frame[key]);
+        const color = tone(kind);
+        text(label, 207, y, {align: "right", size: 12, color: colors.muted, mono: true});
+        mark(222, y, color, 4);
+      }
+
+      const byte = frame.ad === null ? null : Number.parseInt(frame.ad, 16);
+      for (let i = 0; i < 8; i++) {
+        const bit = 7 - i;
+        const value = byte === null ? "–" : String(byte >> bit & 1);
+        const y = 108 + i * 22;
+        const color = value === "1" ? colors.lime : colors.idle;
+        path([[37, y], [47, y]], colors.idle, 1);
+        mark(37, y, color, 3.5);
+        text(`AD${bit}`, 57, y, {size: 12, color: colors.muted, mono: true});
+        text(value, 96, y, {size: 13, color, mono: true, bold: true});
+      }
+
+      const colorsByWire = {
+        ale: frame.ale ? colors.lime : colors.idle,
+        ad: frame.ad && !frame.ale ? colors.cyan : colors.idle,
+        capture: frame.ale ? colors.cyan : colors.idle,
+        addr: colors.cyan,
+        rd: frame.rd ? colors.idle : colors.lavender,
+        wr: frame.wr ? colors.idle : colors.lavender,
+        ready: frame.ready ? colors.lime : colors.amber
+      };
+      const directions = {
+        ...wires,
+        ad: frame.owner === "RAM" ? [...wires.ad].reverse() : wires.ad
+      };
+      for (const key of ["ale", "ad", "capture", "addr", "rd", "wr", "ready"]) {
+        const color = colorsByWire[key];
+        const points = directions[key];
+        path(points, color, key === "ad" ? 3 : 1.8);
+        if (key !== "ad" || (frame.ad && !frame.ale)) arrow(points, color);
+        if (key === "capture" && frame.ale) {
+          const addressOnAd = [wires.ad[0], ...points];
+          path(addressOnAd, color, 2.8);
+          pulse(addressOnAd, progress, color);
+        } else if (frame.flow.includes(key)) pulse(points, progress, color);
+      }
+
+      text("Latched address →", 476, 58, {size: 11, color: colors.cyan});
+      if (frame.ale) text("34h · address", 289, 144, {align: "center", color: colors.cyan, size: 13, mono: true});
+      else text(frame.ad ? `${frame.ad} · data` : "no valid byte", 388, 143, {align: "center", color: colorsByWire.ad, mono: true, size: 14});
+    }
+
+    setupRail();
+    paintFrame(0, false);
+  }
+
+  function renderCpuModeDiagram(parent) {
+    const demo = add(parent, "section", "scene cpu-mode-diagram");
+    demo.setAttribute("aria-label", "8086 minimum and maximum mode wiring");
+    const toolbar = add(demo, "div", "scene-top");
+    const modes = add(toolbar, "div", "cpu-mode-options");
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "8086 operating mode");
+    const min = button("Minimum", "btn", () => selectMode("min"));
+    const max = button("Maximum", "btn", () => selectMode("max"));
+    modes.append(min, max);
+
+    const viewport = add(demo, "div", "cpu-schematic-scroll");
+    const canvas = add(viewport, "canvas", "cpu-schematic");
+    const width = 680;
+    const height = 284;
+    canvas.width = 2 * width;
+    canvas.height = 2 * height;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Simplified 8086 wiring to memory in minimum and maximum mode");
+    canvas.textContent = "The current signal path is described below.";
+    const ctx = canvas.getContext?.("2d");
+    if (ctx) ctx.scale(2, 2);
+
+    const annotation = add(demo, "div", "scene-annotation");
+    annotation.setAttribute("role", "status");
+    const action = add(annotation, "p", "scene-action");
+    const explanation = add(annotation, "p", "scene-explain");
+
+    const controls = add(demo, "div", "scene-controls");
+    const stepButton = button("Start read →", "btn advance", () => {
+      const finished = step + 1 === traces[mode].length;
+      step = finished ? 0 : step + 1;
+      update(!finished);
+    });
+    controls.append(stepButton);
+
+    const colors = {
+      canvas: "#101522", border: "#2c394f", wire: "#55667f",
+      ink: "#eef0fa", muted: "#aab4c9",
+      cyan: "#9eeaf2", lime: "#d3f7a5", lavender: "#dacaff"
+    };
+    const routes = {
+      direct: {points: [[194, 131], [503, 131]], color: colors.cyan},
+      status: {points: [[194, 131], [276, 131]], color: colors.cyan},
+      read: {points: [[427, 131], [503, 131]], color: colors.lime},
+      queue: {points: [[141, 179], [141, 231], [267, 231]], color: colors.lavender}
+    };
+    const traces = {
+      min: [
+        {action: "Set the mode pin high", why: "MN/MX# = 1 selects minimum mode. The CPU drives the control signals itself, so this wiring needs no 8288.", lit: ["cpu"], next: "Start read →"},
+        {action: "CPU asserts RD#", why: "RD# goes low to request a read. M/IO = 1 says it is a memory read. The board uses both signals to control RAM.", lit: ["cpu", "memory"], route: "direct", next: "Replay ↻"}
+      ],
+      max: [
+        {action: "Set the mode pin low", why: "MN/MX# = 0 selects maximum mode. The CPU gives the controller a status code for the bus operation.", lit: ["cpu"], next: "Send status →"},
+        {action: "8086 sends status 101", why: "The bits on S2:S0 are 101 for a memory read. They tell the 8288 which command to produce.", lit: ["cpu", "controller"], route: "status", next: "Decode status →"},
+        {action: "8288 asserts MRDC#", why: "The 8288 turns 101 into a low signal on MRDC#, the memory-read command the board sends to RAM.", lit: ["controller", "memory"], route: "read", next: "See what 8087 gets →"},
+        {action: "8087 watches queue status", why: "QS1:QS0 tell the 8087 what the CPU’s instruction queue is doing. This is a separate path from the read command.", lit: ["cpu", "coprocessor"], route: "queue", next: "Replay ↻"}
+      ]
+    };
+    let mode = "min";
+    let step = 0;
+    let animation = 0;
+
+    function selectMode(nextMode) {
+      if (mode === nextMode) return;
+      mode = nextMode;
+      step = 0;
+      update(false);
+    }
+
+    function label(text, x, y, color, size = 13, alignment = "left") {
+      ctx.fillStyle = color;
+      ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.textAlign = alignment;
+      ctx.fillText(text, x, y);
+    }
+
+    function wire(route, active) {
+      const points = route.points;
+      const end = points.at(-1);
+      ctx.beginPath();
+      for (const [index, [x, y]] of points.entries()) {
+        if (index) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.strokeStyle = active ? route.color : colors.wire;
+      ctx.lineWidth = active ? 3 : 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(end[0] - 7, end[1] - 4);
+      ctx.lineTo(end[0], end[1]);
+      ctx.lineTo(end[0] - 7, end[1] + 4);
+      ctx.stroke();
+    }
+
+    function chip(x, y, w, h, title, detail, tone, active) {
+      ctx.fillStyle = active ? "#1e2b40" : "#182033";
+      ctx.strokeStyle = active ? tone : colors.border;
+      ctx.lineWidth = active ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 9);
+      ctx.fill();
+      ctx.stroke();
+      label(title, x + w / 2, y + h / 2 - 4, active ? tone : colors.ink, 17, "center");
+      label(detail, x + w / 2, y + h / 2 + 17, colors.muted, 11, "center");
+    }
+
+    function draw(progress) {
+      if (!ctx) return;
+      const current = traces[mode][step];
+      const lit = id => current.lit.includes(id);
+      ctx.fillStyle = colors.canvas;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#25314a";
+      for (let x = 12; x < width; x += 16) {
+        for (let y = 12; y < height; y += 16) ctx.fillRect(x, y, 1, 1);
+      }
+
+      const maximum = mode === "max";
+      label(`MN/MX# = ${maximum ? "0" : "1"}`, 41, 43, colors.lavender, 13);
+      label(maximum ? "8086 → 8288 → RAM" : "8086 → RAM", 639, 43, colors.muted, 13, "right");
+      if (maximum) {
+        wire(routes.status, current.route === "status");
+        wire(routes.read, current.route === "read");
+        wire(routes.queue, current.route === "queue");
+        label("S2:S0", 234, 116, colors.cyan, 12, "center");
+        label("MRDC#", 467, 116, colors.lime, 12, "center");
+        label("QS1:QS0", 194, 220, colors.lavender, 12, "center");
+        chip(276, 84, 151, 95, "8288", "BUS CONTROLLER", colors.cyan, lit("controller"));
+        chip(267, 201, 160, 62, "8087", "COPROCESSOR", colors.lavender, lit("coprocessor"));
+      } else {
+        wire(routes.direct, current.route === "direct");
+        label("RD# + M/IO", 347, 116, colors.cyan, 13, "center");
+      }
+      chip(41, 84, 153, 95, "8086", "CPU", colors.cyan, lit("cpu"));
+      chip(503, 84, 135, 95, "RAM", "MEMORY", colors.lime, lit("memory"));
+
+      if (progress !== null && current.route) {
+        const route = routes[current.route];
+        const points = route.points;
+        const lengths = points.slice(1).map(([x, y], index) => Math.hypot(x - points[index][0], y - points[index][1]));
+        let left = progress * lengths.reduce((sum, n) => sum + n, 0);
+        for (const [index, length] of lengths.entries()) {
+          if (left > length && index + 1 < lengths.length) { left -= length; continue; }
+          const [x, y] = points[index];
+          const [nextX, nextY] = points[index + 1];
+          const part = Math.min(left / length, 1);
+          ctx.fillStyle = route.color;
+          ctx.beginPath();
+          ctx.arc(x + (nextX - x) * part, y + (nextY - y) * part, 5, 0, 2 * Math.PI);
+          ctx.fill();
+          break;
+        }
+      }
+    }
+
+    function update(animate) {
+      if (animation) window.cancelAnimationFrame(animation);
+      animation = 0;
+      const state = traces[mode][step];
+      min.setAttribute("aria-pressed", String(mode === "min"));
+      max.setAttribute("aria-pressed", String(mode === "max"));
+      action.textContent = state.action;
+      explanation.textContent = state.why;
+      stepButton.textContent = state.next;
+      if (!ctx || !animate || !state.route || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        draw(null);
+        return;
+      }
+      let start;
+      function tick(now) {
+        if (!demo.isConnected) return;
+        start ??= now;
+        const progress = Math.min((now - start) / 700, 1);
+        draw(progress < 1 ? progress : null);
+        animation = progress < 1 ? window.requestAnimationFrame(tick) : 0;
+      }
+      draw(0);
+      animation = window.requestAnimationFrame(tick);
+    }
+
+    update(false);
+  }
+
+
   const liveLabs = {
     unpacked: {1: {label: "Try two different digits", render: renderDecimalLab}},
     jmp: {0: {label: "Try different jump addresses", render: renderControlLab}},
     wait: {1: {label: "Change the memory speed", render: renderHardwareLab}}
   };
 
-  function drawStep(container, step, number, count, scene, lab) {
+  function drawStep(container, step, number, count, scene, lab, schematic) {
     const row = add(container, "div", "step-title");
     const title = heading(row, "h2", step.label);
     add(row, "span", "step-count", `${number + 1} / ${count}`);
-    if (scene) {
-      renderScene(container, scene);
+    if (scene || schematic) {
+      if (schematic) schematic(container);
+      if (scene) {
+        const sceneHost = schematic ? add(container, "details", "trace-reference") : container;
+        if (schematic) add(sceneHost, "summary", "", "Show the timing trace");
+        renderScene(sceneHost, scene);
+      }
       if (lab) {
         const controls = add(container, "details", "live-lab");
         add(controls, "summary", "", lab.label);
@@ -2903,8 +3584,14 @@ function renderHardwareLab(parent) {
     if (current === 0 && lesson.concept) add(main, "p", "lead", lesson.concept);
     const panel = add(main, "article", "panel");
     const scene = scenes[lesson.id]?.[current];
+    let schematic;
+    if (lesson.id === "wait") schematic = host => renderCpuBusDiagram(host, {initialWaits: current === 1 ? 2 : 1});
+    if ((lesson.id === "pins" && current === 0) || (lesson.id === "clock" && current === 3)) {
+      schematic = host => renderCpuBusDiagram(host, {initialWaits: 0});
+    }
+    if (lesson.id === "mode" && current === 0) schematic = renderCpuModeDiagram;
     const stepHeading = checking ? quiz(panel, lesson.question) :
-      drawStep(panel, lesson.steps[current], current, lesson.steps.length, scene, liveLabs[lesson.id]?.[current]);
+      drawStep(panel, lesson.steps[current], current, lesson.steps.length, scene, liveLabs[lesson.id]?.[current], schematic);
     if (checking && lesson.drill) drill(panel, lesson.drill);
     const actions = add(panel, "div", "actions");
 
@@ -2965,15 +3652,30 @@ function renderHardwareLab(parent) {
     if (focus) focusTop(title);
   }
 
+  function showCpu(focus) {
+    const title = heading(main, "h1", "Watch the CPU pins");
+    add(main, "p", "lead", "Follow a byte between the 8088 and RAM. Change read to write, or add a wait and watch which pins stay active.");
+    const panel = add(main, "section", "cpu-panel");
+    renderCpuBusDiagram(panel);
+    const modes = add(main, "details", "cpu-mode-section");
+    add(modes, "summary", "", "See how 8086 minimum and maximum mode are wired");
+    renderCpuModeDiagram(modes);
+    source(main, "Quiz 2 review · Chapter 9, Figs. 9–9, 9–10, 9–14 and 9–18", course.review);
+    if (focus) focusTop(title);
+  }
+
   function route(focus = false) {
     const [page, segment] = location.hash.slice(1).split("/");
-    const view = page === "worked" || page === "fresh" || page === "sources" ? page : "learn";
+    const view = ["cpu", "worked", "fresh", "sources"].includes(page) ? page : "learn";
     for (const item of document.querySelectorAll(".top nav a")) {
       if (item.getAttribute("href") === `#${view}`) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     }
     main.replaceChildren();
-    if (view === "sources") {
+    if (view === "cpu") {
+      displayIndex(view);
+      showCpu(focus);
+    } else if (view === "sources") {
       displayIndex(view);
       showSources(focus);
     } else if (view === "worked" || view === "fresh") {
