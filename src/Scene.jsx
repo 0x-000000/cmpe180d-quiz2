@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import {useMotionRunning} from "./MotionRunning.js";
+
 function sceneFrames(scene) {
   const defaults = Object.fromEntries(
     scene.tracks.flatMap(track => track.cells.map(cell => [cell.id, cell.value ?? "—"]))
@@ -12,6 +14,7 @@ function sceneFrames(scene) {
 }
 
 export default function Scene({scene}) {
+  const running=useMotionRunning();
   const frames = useMemo(() => sceneFrames(scene), [scene]);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -70,7 +73,7 @@ export default function Scene({scene}) {
   }, []);
 
   useEffect(() => {
-    if (!playing || !visible) return undefined;
+    if (!playing || !visible || !running) return undefined;
     const timer = window.setTimeout(() => {
       if (!inView.current || document.hidden) {
         setPlaying(false);
@@ -81,13 +84,13 @@ export default function Scene({scene}) {
       if (target >= last || target === pauseAt) setPlaying(false);
     }, 1900);
     return () => window.clearTimeout(timer);
-  }, [last, pauseAt, playing, position, visible]);
+  }, [last, pauseAt, playing, position, visible, running]);
 
   useLayoutEffect(() => {
     const oldPosition = previous.current;
     previous.current = position;
     const element = board.current;
-    if (oldPosition === position || !visible || reducedMotion || document.hidden || !element?.animate) return undefined;
+    if (!running || oldPosition === position || !visible || reducedMotion || document.hidden || !element?.animate) return undefined;
 
     const tiles = new Map([...element.querySelectorAll("[data-cell-id]")].map(tile => [tile.dataset.cellId, tile]));
     const pulses = element.querySelectorAll('.scene-connector[data-active="true"] .scene-pulse');
@@ -129,14 +132,14 @@ export default function Scene({scene}) {
     }
 
     return () => animations.forEach(animation => animation.cancel());
-  }, [frame, frames, position, reducedMotion, visible]);
+  }, [frame, frames, position, reducedMotion, visible, running]);
 
   const stack = scene.tracks.some(track => track.style === "stack");
   return <section className="scene" aria-label={scene.title}>
     <header className="scene-top">
       <span className="scene-count">Frame {position + 1} of {frames.length}</span>
       <div className="scene-controls">
-        <button type="button" className="btn play" onClick={playOrPause}>{playing ? "Ⅱ Pause" : position === last ? "↻ Replay" : "▶ Play"}</button>
+        <button type="button" className="btn play" disabled={!running} onClick={playOrPause}>{playing ? "Ⅱ Pause" : position === last ? "↻ Replay" : "▶ Play"}</button>
         <button type="button" className="btn" aria-disabled={position === 0} onClick={() => seek(Math.max(0, position - 1))}>← Back</button>
         <button type="button" className="btn advance" title={nextAction} aria-disabled={position === last} onClick={() => seek(Math.min(last, position + 1))}>
           {nextAction && nextAction.length <= 27 ? `${nextAction} →` : "Next frame →"}
@@ -149,6 +152,7 @@ export default function Scene({scene}) {
         const scrollable = track.cells.length >= 4 && track.style !== "stack";
         return <section className="scene-track" data-tone={track.tone} key={track.label}>
           <h3 className="scene-track-title">{track.label}</h3>
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Wide register rows support keyboard scrolling. */}
           <div className="track-scroll" tabIndex={scrollable ? 0 : undefined} aria-label={scrollable ? `${track.label} (scroll for more)` : undefined}>
             <div className={`scene-cells ${track.style}`}>
               {track.cells.map((cell, index) => {
@@ -168,7 +172,7 @@ export default function Scene({scene}) {
       })}
       <span ref={dot} className="moving-dot" aria-hidden="true" style={{opacity: 0}} />
     </div>
-    <div className="scene-annotation" role="status">
+    <div className="scene-annotation" aria-live="polite" aria-atomic="true">
       <p className="scene-action">{frame.action}</p>
       <p className="scene-explain">{frame.say}</p>
     </div>
@@ -179,7 +183,7 @@ export default function Scene({scene}) {
         {guess.options.map((option, index) => <button type="button" key={option} aria-pressed={choice === index}
           className={`btn option${choice === index && choice !== guess.correct ? " wrong" : ""}`} onClick={() => setChoice(index)}>{option}</button>)}
       </div>
-      <p className={`feedback${choice !== null && choice !== guess.correct ? " wrong" : ""}`} role="status">
+      <p className={`feedback${choice !== null && choice !== guess.correct ? " wrong" : ""}`} aria-live="polite" aria-atomic="true">
         {choice !== null ? `${choice === guess.correct ? "Correct" : "Check the reasoning"} · ${guess.why}` : null}
       </p>
     </section> : null}

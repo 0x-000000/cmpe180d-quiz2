@@ -188,7 +188,8 @@ export function HardwareLab() {
           <span className="lab-value" aria-hidden="true">{accessTime} ns</span>
         </label>
       </div>
-      <div className="track-scroll" tabIndex={0} role="region" aria-label="Bus timeline">
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The timeline can overflow narrow screens. */}
+      <section className="track-scroll" tabIndex={0} aria-label="Bus timeline">
         <div className="scene-cells timeline">
           {states.map(state => {
             const isWait = state.startsWith("Tw");
@@ -201,9 +202,9 @@ export function HardwareLab() {
             );
           })}
         </div>
-      </div>
+      </section>
       <LabResults labels={busLabels} values={[waits, `${readWindow} ns`, `${fullCycle} ns`]} Value="strong" />
-      <p className="note" role="status">{note}</p>
+      <p className="note" aria-live="polite">{note}</p>
     </section>
   );
 }

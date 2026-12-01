@@ -1,0 +1,15 @@
+{
+  "jsPlugins": [
+    "@shadcn/lint"
+  ],
+  "plugins": [
+    "react",
+    "jsx-a11y"
+  ],
+  "ignorePatterns": [
+    "src/components/ui/**"
+  ],
+  "rules": {
+    "shadcn/no-arbitrary-values": "error"
+  }
+}

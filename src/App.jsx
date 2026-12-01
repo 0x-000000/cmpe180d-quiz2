@@ -1,13 +1,18 @@
-import {useEffect, useRef, useState} from 'react';
-import {course, fresh, groups, lessonById, lessons, scenes, worked} from './data/index.js';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {course, fresh, lessonById, lessons, scenes, worked} from './data/index.js';
 import {CpuBusDiagram, CpuModeDiagram} from './CpuDiagrams.jsx';
 import {ControlLab, DecimalLab, HardwareLab} from './Labs.jsx';
 import Scene from './Scene.jsx';
+import Workbench from './Workbench.jsx';
+import StudyIndex from './StudyIndex.jsx';
+import {WorkedFigure} from './WorkedFigures.jsx';
+import {experimentById, experiments, mockLinks} from './data/workbench.js';
+import {readSaved, writeSaved} from './progress.js';
+import {ArrowRight, BookOpen} from 'lucide-react';
+import Presentation from './Presentation.jsx';
+import Cover from './Cover.jsx';
+import {chapters,chapterFor} from './deck.js';
 
-const navigation = [
-  ['learn', 'Learn'], ['cpu', 'CPU diagram'], ['worked', 'Canvas mock'],
-  ['fresh', 'New mock'], ['sources', 'Sources'],
-];
 const storageKey = 'cmpe180d-study-v2';
 const labs = {
   unpacked: {1: {label: 'Try two different digits', Component: DecimalLab}},
@@ -28,13 +33,18 @@ function savedProgress() {
 }
 
 function readRoute(hash, saved) {
-  const [page, id] = hash.slice(1).split('/');
+  const [page, id, action] = hash.slice(1).split('/');
+  if (!page || page === 'intro') return {view:'intro'};
+  if (page === 'lab') {
+    const item = experimentById.get(id || readSaved('cmpe180d-last-bench')) || experiments[0];
+    return {view: 'lab', item};
+  }
   if (page === 'cpu' || page === 'sources') return {view: page};
   if (page === 'worked' || page === 'fresh') {
     const questions = page === 'worked' ? worked : fresh;
-    const position = Number(id) - 1;
+    const position = (id ? Number(id) : readSaved('cmpe180d-last-'+page, 1)) - 1;
     return {
-      view: page, questions,
+      view: page, questions, blind: page === 'fresh' && action === 'try',
       position: Number.isInteger(position) && position >= 0 && position < questions.length ? position : 0,
     };
   }
@@ -50,45 +60,6 @@ function Source({href, children}) {
   return <p className="source"><ExternalLink href={href}>{children}</ExternalLink></p>;
 }
 
-function Sidebar({route}) {
-  const {view, lesson, questions, position} = route;
-  const isLesson = view === 'learn';
-  const label = {learn: 'Topics', worked: 'Canvas mock questions', fresh: 'New mock questions'}[view];
-  const activeGroup = isLesson ? lesson.group : questions[position].group;
-  return (
-    <aside className="index" id="index">
-      <details open={window.matchMedia('(min-width: 740px)').matches}>
-        <summary>{label}</summary>
-        <nav aria-label={label}>
-          {groups.map(group => (
-            <details key={group.title} className="index-group"
-              data-tone={group.tone} open={group.title === activeGroup}>
-              <summary>{group.title}</summary>
-              <ul>
-                {isLesson
-                  ? group.lessons.map(item => (
-                    <li key={item.id}>
-                      <a href={`#lesson/${item.id}`} aria-current={lesson.id === item.id ? 'page' : undefined}>
-                        {item.short}
-                      </a>
-                    </li>
-                  ))
-                  : questions.map((item, index) => item.group === group.title ? (
-                    <li key={index}>
-                      <a href={`#${view}/${index + 1}`} aria-current={position === index ? 'page' : undefined}>
-                        <span className="number">Q{index + 1}</span>{' '}{item.title}
-                      </a>
-                    </li>
-                  ) : null)}
-              </ul>
-            </details>
-          ))}
-        </nav>
-      </details>
-    </aside>
-  );
-}
-
 const traceTokens = /(?<number>\b(?:[0-9][0-9A-F]*h|[01]{4,8})\b)|(?<signal>\b(?:ALE|READY|BHE|RD|WR|INTR|INTA|NMI|HOLD|HLDA|CLK|PCLK|OSC|AF|CF|ZF|OF|SF|CS|IP|SP|SS|AX|AH|AL|BX|BL|CX|SI|T[1-4]|Tw)\b#?)|(?<op>\b(?:AAA|AAS|DAA|DAS|AAM|AAD|ADD|SUB|CMP|MUL|DIV|CALL|RET|RETF|JMP|JNZ|JG|JA|JNE|JB|JL|LOOPNE|LOOP|JCXZ|MOV|INC|DEC|XOR|OR)\b)/g;
 
 function Diagram({value}) {
@@ -100,6 +71,7 @@ function Diagram({value}) {
     start = match.index + match[0].length;
   }
   parts.push(value.slice(start));
+  // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Long code lines scroll horizontally with the keyboard.
   return <pre className="diagram" tabIndex={value.split('\n').some(line => line.length > 42) ? 0 : undefined}>{parts}</pre>;
 }
 
@@ -155,15 +127,15 @@ function Question({question, titleRef}) {
   return (
     <>
       <h2 className="focus" ref={titleRef} tabIndex={-1}>{question.prompt}</h2>
-      <div className="options" role="group" aria-label="Answers">
+      <fieldset className="options" aria-label="Answers">
         {question.options.map((value, index) => (
           <button key={value} type="button" className={`btn option${choice === index && !correct ? ' wrong' : ''}`}
             aria-pressed={choice === index} onClick={() => { setChoice(index); setRevealed(false); }}>
             {value}
           </button>
         ))}
-      </div>
-      <p className={`feedback${choice !== null && !correct ? ' wrong' : ''}`} role="status">{feedback}</p>
+      </fieldset>
+      <p className={`feedback${choice !== null && !correct ? ' wrong' : ''}`} aria-live="polite" aria-atomic="true">{feedback}</p>
       <div className="actions">
         <button type="button" className="btn" onClick={() => { setChoice(question.correct); setRevealed(true); }}>
           Show working
@@ -197,14 +169,14 @@ function useStepFocus(value) {
   return [ref, () => { shouldFocus.current = true; }];
 }
 
-function Lesson({lesson, initialStage, remember}) {
+function Lesson({lesson, initialStage, remember, next}) {
   const count = lesson.steps.length;
   const [stage, setStage] = useState(() => Math.min(Math.max(0, initialStage), count));
   const [titleRef, requestFocus] = useStepFocus(stage);
   const checking = stage === count;
   const scene = scenes[lesson.id]?.[stage];
   const visual = !checking && Boolean(scene || isSchematicStep(lesson.id, stage));
-  const next = lessons[lessons.indexOf(lesson) + 1];
+  const lessonOrder=chapters.filter(item=>item.id.startsWith('lesson/'));
 
   useEffect(() => remember(lesson.id, stage), [lesson.id, stage, remember]);
 
@@ -215,7 +187,8 @@ function Lesson({lesson, initialStage, remember}) {
 
   return (
     <>
-      <p className="context" data-tone={lesson.tone}>{lesson.group}</p>
+      <div className="study-meta"><p className="context" data-tone={lesson.tone}>{lesson.group} <span>Lesson {lessonOrder.findIndex(item=>item.id==='lesson/'+lesson.id)+1} of {lessons.length}</span></p>
+        <StudyIndex view="learn" lesson={lesson}/></div>
       <h1 tabIndex={-1} className="focus">{lesson.title}</h1>
       {stage === 0 && lesson.concept ? <p className="lead">{lesson.concept}</p> : null}
       <article className={visual ? 'panel panel-visual' : 'panel'} key={stage}>
@@ -228,7 +201,7 @@ function Lesson({lesson, initialStage, remember}) {
             {visual ? 'Previous lesson step' : '← Back a step'}
           </button> : null}
           {checking
-            ? <a href={next ? `#lesson/${next.id}` : '#worked'} className="btn primary">{next ? `Next · ${next.short} →` : 'Work through the Canvas mock →'}</a>
+            ? <a href={next ? '#'+next.id : '#worked'} className="btn primary">{next ? `Next · ${next.name} →` : 'Work through the Canvas mock →'}</a>
             : <button type="button" className={visual ? 'btn lesson-next' : 'btn primary'} onClick={() => go(stage + 1)}>
                 {stage === count - 1 ? 'Try a question →' : visual ? 'Next lesson step' : 'Continue lesson →'}
               </button>}
@@ -241,38 +214,59 @@ function Lesson({lesson, initialStage, remember}) {
   );
 }
 
-function Mock({view, questions, position}) {
+function Mock({view, questions, position, blind}) {
   const original = view === 'worked';
+  const number = position + 1;
   const item = questions[position];
-  const [stage, setStage] = useState(original ? 0 : null);
-  const [titleRef, requestFocus] = useStepFocus(stage);
   const count = item.steps.length;
+  const key = 'cmpe180d-'+view+'-step-'+number;
+  const [stage, setStage] = useState(() => {
+    const saved = blind ? null : readSaved(key);
+    return Number.isInteger(saved) ? Math.max(0,Math.min(count-1,saved)) : original ? 0 : null;
+  });
+  const [titleRef, requestFocus] = useStepFocus(stage);
+  const {lesson,paired}=mockLinks(position,original);
+  const hasFigure=original && [2,9,17].includes(number);
+  const lastStep=stage===count-1;
+
+  useEffect(() => {
+    writeSaved(key,stage);
+    writeSaved('cmpe180d-last-'+view,number);
+    if (blind && window.location.hash.endsWith('/try')) window.history.replaceState(null,'','#fresh/'+number);
+  },[key,stage,view,number,blind]);
+
   function go(next) { requestFocus(); setStage(next); }
-  return (
-    <>
-      <p className="context">{original ? 'Canvas mock · Worked solution' : 'New mock'} · {item.group}</p>
-      <h1 tabIndex={-1} className="focus">Q{position + 1}. {item.title}</h1>
-      <div className="prompt">{item.prompt}</div>
-      <section className="panel">
-        {stage === null
-          ? <button type="button" className="btn" onClick={() => go(0)}>Show solution</button>
-          : <>
-              <Step step={item.steps[stage]} stage={stage} count={count} titleRef={titleRef} />
-              <div className="actions">
-                {stage > 0 ? <button type="button" className="btn" onClick={() => go(stage - 1)}>← Back a step</button> : null}
-                {stage + 1 < count ? <button type="button" className="btn primary" onClick={() => go(stage + 1)}>Next solution step →</button> : null}
-              </div>
-            </>}
-      </section>
-      <nav className="question-nav" aria-label="Move between mock questions">
-        {position > 0 ? <a href={`#${view}/${position}`} className="btn">← Q{position}</a> : null}
-        {position + 1 < questions.length
-          ? <a href={`#${view}/${position + 2}`} className="btn primary">Next question · Q{position + 2} →</a>
-          : original ? <a href="#fresh" className="btn primary">Try the new mock →</a> : null}
-      </nav>
-      {original ? <Source href={course.mock}>Open the original Canvas questions</Source> : null}
-    </>
-  );
+  return <>
+    <div className="study-meta"><p className="context">{original?'Canvas mock':'Practice'} <span>{item.group}</span></p>
+      <StudyIndex view={view} questions={questions} position={position}/></div>
+    <h1 tabIndex={-1} className="focus">Q{number}. {item.title}</h1>
+    <div className="prompt">{item.prompt}</div>
+    <section className={'panel mock-panel'+(stage===null?' unopened':'')}>
+      {stage===null ? <button type="button" className="btn primary" onClick={()=>go(0)}>Show solution</button> : <>
+        {hasFigure ? <>
+          <div className="step-title"><h2 ref={titleRef} className="focus" tabIndex={-1}>{item.steps[stage].label}</h2>
+            <span className="step-count">{stage+1} / {count}</span></div>
+          <div className="worked-figure"><WorkedFigure number={number} stage={stage}/></div>
+          <p className="note">{item.steps[stage].note}</p>
+          <details className="trace-reference"><summary>See the arithmetic</summary><Diagram value={item.steps[stage].visual}/></details>
+        </> : <Step step={item.steps[stage]} stage={stage} count={count} titleRef={titleRef}/>}
+        <div className="actions mock-actions">
+          {stage>0 ? <button type="button" className="btn" onClick={()=>go(stage-1)}>Back a step</button> : null}
+          {!original ? <button type="button" className="quiet-link" onClick={()=>go(null)}>Hide solution</button> : null}
+          {!lastStep ? <button type="button" className="btn primary" onClick={()=>go(stage+1)}>Next solution step <ArrowRight size={15}/></button>
+            : original ? <a className="btn primary" href={'#fresh/'+paired+'/try'}>Try practice Q{paired} <ArrowRight size={15}/></a>
+            : number<questions.length ? <a className="btn primary" href={'#fresh/'+(number+1)+'/try'}>Next practice question <ArrowRight size={15}/></a>
+            : <a className="btn primary" href="#lab">Return to the visual lab</a>}
+        </div>
+      </>}
+    </section>
+    <nav className="question-nav" aria-label="Move between mock questions">
+      <a className="quiet-link" href={'#lesson/'+lesson}><BookOpen size={15}/> Review {lessonById.get(lesson).short}</a>
+      <div>{number>1 ? <a className="quiet-link" href={'#'+view+'/'+(number-1)}>Previous question</a> : null}
+      {number<questions.length && (original || !lastStep) ? <a className="quiet-link" href={'#'+view+'/'+(number+1)}>Next question</a> : null}</div>
+    </nav>
+    {original ? <Source href={course.mock}>Open the original Canvas questions</Source> : null}
+  </>;
 }
 
 function Cpu() {
@@ -304,50 +298,38 @@ function Sources() {
   );
 }
 
+function pageAtLocation() {
+  return {hash:location.hash,route:readRoute(location.hash,savedProgress())};
+}
+
 export default function App() {
-  const [hash, setHash] = useState(() => window.location.hash);
-  const saved = useRef(null);
-  const content = useRef(null);
-  const firstView = useRef(true);
-  if (!saved.current) saved.current = savedProgress();
-  const route = readRoute(hash, saved.current);
-  const {view} = route;
-  const standalone = view === 'cpu' || view === 'sources';
-
-  useEffect(() => {
-    const onHash = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  useEffect(() => {
-    if (firstView.current) { firstView.current = false; return; }
-    window.scrollTo(0, 0);
-    content.current.querySelector('h1')?.focus({preventScroll: true});
-  }, [hash]);
-
-  function remember(lesson, step) {
-    saved.current = {lesson, step};
-    try { localStorage.setItem(storageKey, JSON.stringify(saved.current)); } catch {}
+  const [{hash,route},setLocation]=useState(pageAtLocation);
+  const {view}=route;
+  const slide=chapterFor(route);
+  const chapter=chapters.findIndex(entry=>entry.id===slide);
+  const title=view==='worked'||view==='fresh' ? chapters[chapter].name+' Q'+(route.position+1) : chapters[chapter].name;
+  const resume=readSaved('cmpe180d-deck-bookmark');
+  const bookmark=resume&&chapters.some(entry=>entry.id===resume.slide)&&typeof resume.path==='string' ? resume:null;
+  useEffect(()=>{
+    const onHash=()=>setLocation(pageAtLocation());
+    window.addEventListener('hashchange',onHash);
+    return ()=>window.removeEventListener('hashchange',onHash);
+  },[]);
+  useEffect(()=>{
+    if(view==='intro'||view==='sources') return;
+    const path=view==='worked'||view==='fresh'?view+'/'+(route.position+1):slide;
+    writeSaved('cmpe180d-deck-bookmark',{slide,path,name:title});
+  },[view,slide,title,route.position]);
+  const remember=useCallback((lesson,step)=>writeSaved(storageKey,{lesson,step}),[]);
+  let content;
+  if(view==='intro') content=<Cover resume={bookmark}/>;
+  else if(view==='lab') content=<Workbench key={route.item.id} item={route.item}/>;
+  else {
+    const detail=view==='learn'
+      ? <Lesson key={route.lesson.id} lesson={route.lesson} initialStage={route.stage} remember={remember} next={chapters[chapter+1]}/>
+      : view==='cpu'?<Cpu/>:view==='sources'?<Sources/>
+      : <Mock key={view+'/'+route.position+'/'+route.blind} {...route}/>;
+    content=<article className="study-chapter">{detail}</article>;
   }
-
-  return (
-    <>
-      <a className="skip" href="#content" onClick={event => { event.preventDefault(); content.current.focus(); }}>Skip to content</a>
-      <header className="top">
-        <div className="frame"><nav aria-label="Study views">
-          {navigation.map(([page, text]) => <a key={page} href={`#${page}`} aria-current={view === page ? 'page' : undefined}>{text}</a>)}
-        </nav></div>
-      </header>
-      <div className={`frame workspace${standalone ? ' no-index' : ''}`}>
-        {standalone ? null : <Sidebar key={hash} route={route} />}
-        <main id="content" tabIndex={-1} ref={content}>
-          {view === 'learn'
-            ? <Lesson key={route.lesson.id} lesson={route.lesson} initialStage={route.stage} remember={remember} />
-            : view === 'cpu' ? <Cpu /> : view === 'sources' ? <Sources />
-            : <Mock key={`${view}/${route.position}`} {...route} />}
-        </main>
-      </div>
-    </>
-  );
+  return <Presentation slide={slide} routeKey={hash} title={title}>{content}</Presentation>;
 }

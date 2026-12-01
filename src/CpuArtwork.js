@@ -51,9 +51,9 @@ export function pinKind(pin, frame) {
 }
 
 const colors = {
-  bg: "#101522", chip: "#192235", edge: "#42526e", muted: "#aebbd3",
-  ink: "#eef0fa", idle: "#586781", lime: "#d3f7a5", cyan: "#9eeaf2",
-  lavender: "#dacaff", amber: "#ffd398"
+  bg:"#101012", chip:"#242428", edge:"#52525b", muted:"#a1a1aa",
+  ink:"#f4f4f5", idle:"#62626c", lime:"#c4f19b", cyan:"#9be7ec",
+  lavender:"#c6b5f5", amber:"#f3a8b8"
 };
 const wires = {
   ale: [[231, 102], [270, 102], [270, 63], [322, 63]],
@@ -145,7 +145,7 @@ export function drawBus(ctx, frame) {
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, width, height);
-  for (let y = 10; y < height; y += 16) for (let x = 10; x < width; x += 16) mark(x, y, "#24314a", .72);
+  for (let y = 10; y < height; y += 16) for (let x = 10; x < width; x += 16) mark(x, y, "#303037", .72);
 
   card(47, 34, 184, 269, 12);
   card(322, 43, 131, 61);
@@ -191,9 +191,9 @@ export function drawBus(ctx, frame) {
 }
 
 const modeColors = {
-  canvas: "#101522", border: "#2c394f", wire: "#55667f",
-  ink: "#eef0fa", muted: "#aab4c9",
-  cyan: "#9eeaf2", lime: "#d3f7a5", lavender: "#dacaff"
+  canvas: "#18181b", border: "#303037", wire: "#62626c",
+  ink: "#f4f4f5", muted: "#b9b9c2",
+  cyan: "#9be7ec", lime: "#c4f19b", lavender: "#c6b5f5"
 };
 const routes = {
   direct: {points: [[194, 131], [503, 131]], color: modeColors.cyan},
@@ -246,7 +246,7 @@ export function drawMode(ctx, mode, current) {
   }
 
   function chip(x, y, w, h, title, detail, tone, active) {
-    ctx.fillStyle = active ? "#1e2b40" : "#182033";
+    ctx.fillStyle = active ? "#242428" : "#202024";
     ctx.strokeStyle = active ? tone : colors.border;
     ctx.lineWidth = active ? 2 : 1.2;
     ctx.beginPath();
@@ -261,7 +261,7 @@ export function drawMode(ctx, mode, current) {
   const lit = id => current.lit.includes(id);
   ctx.fillStyle = colors.canvas;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "#25314a";
+  ctx.fillStyle = "#303037";
   for (let x = 12; x < width; x += 16) {
     for (let y = 12; y < height; y += 16) ctx.fillRect(x, y, 1, 1);
   }
